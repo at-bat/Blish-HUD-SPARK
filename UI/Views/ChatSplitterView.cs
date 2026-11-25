@@ -25,7 +25,8 @@ namespace rp.spark.UI.Views
         private const int ResultsTop = 342;
 
         private const int GenerateButtonWidth = 100;
-        private const int ClearButtonWidth = 75;
+        private const int ClearButtonWidth = 115;
+        private const int ClearConfirmMilliseconds = 5000;
         private const int ControlGap = 8;
         private const int ControlHeight = 32;
 
@@ -37,6 +38,8 @@ namespace rp.spark.UI.Views
         private FlowPanel _resultsShell;
         private Label _status;
         private int _resultsContentWidth;
+        private StandardButton _clearButton;
+        private DateTime _clearConfirmUntilUtc;
 
         public ChatSplitterView(ChatSplitterSession session, ChatSplitterSettings settings)
         {
@@ -118,6 +121,7 @@ namespace rp.spark.UI.Views
 
             _responseInput.TextChanged += (s, e) =>
             {
+                ResetClearConfirmation();
                 _session.SourceText = _responseInput.Text;
                 ResetCopyFeedback();
 
@@ -139,7 +143,7 @@ namespace rp.spark.UI.Views
                 GenerateButtonWidth,
                 ControlHeight);
 
-            var clearButton = SparkFormLayout.AddButton(
+            _clearButton = SparkFormLayout.AddButton(
                 controls,
                 "Clear",
                 ClearButtonWidth,
@@ -162,7 +166,7 @@ namespace rp.spark.UI.Views
 
             generateButton.Click += (s, e) => GenerateChunks();
 
-            clearButton.Click += (s, e) => ClearEditor();
+            _clearButton.Click += (s, e) => HandleClearClick();
         }
 
         private void BuildResults(
@@ -201,6 +205,7 @@ namespace rp.spark.UI.Views
 
         private void GenerateChunks()
         {
+            ResetClearConfirmation();
             _session.SourceText = _responseInput?.Text ?? string.Empty;
 
             var options = new ChatSplitterOptions
@@ -402,6 +407,42 @@ namespace rp.spark.UI.Views
                 WrapText = true,
                 Parent = _resultsShell
             };
+        }
+
+        private void HandleClearClick()
+        {
+            var now = DateTime.UtcNow;
+
+            if (now < _clearConfirmUntilUtc)
+            {
+                ResetClearConfirmation();
+                ClearEditor();
+                return;
+            }
+
+            _clearConfirmUntilUtc = now.AddMilliseconds(ClearConfirmMilliseconds);
+            _clearButton.Text = "Press to confirm";
+
+            _ = ResetClearDelay(_clearConfirmUntilUtc);
+        }
+
+        private async Task ResetClearDelay(DateTime expiresAtUtc)
+        {
+            await Task.Delay(ClearConfirmMilliseconds);
+
+            SparkUiThread.Queue(() =>
+            {
+                if (_clearConfirmUntilUtc == expiresAtUtc)
+                    ResetClearConfirmation();
+            });
+        }
+
+        private void ResetClearConfirmation()
+        {
+            _clearConfirmUntilUtc = DateTime.MinValue;
+
+            if (_clearButton?.Parent != null)
+                _clearButton.Text = "Clear";
         }
 
         private void ClearEditor()
