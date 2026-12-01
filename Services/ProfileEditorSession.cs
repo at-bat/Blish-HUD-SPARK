@@ -14,6 +14,7 @@ namespace rp.spark.Services
         private List<CharacterProfile> _availableProfiles = new List<CharacterProfile>();
         private List<ProfileImportGroup> _importGroups = new List<ProfileImportGroup>();
         private string _globalOocInfoDraft = string.Empty;
+        private ProfilePlayerInformation _globalPlayerInformationDraft = new ProfilePlayerInformation();
 
         public CharacterProfile Profile { get; private set; }
         public PlayerState State { get; private set; }
@@ -37,6 +38,40 @@ namespace rp.spark.Services
             Profile?.UseGlobalOutOfCharacterInfo == true
                 ? _globalOocInfoDraft
                 : Profile?.OutOfCharacterInfo ?? string.Empty;
+
+        public ProfileDetails Details
+        {
+            get
+            {
+                if (Profile.Details == null)
+                    Profile.Details = new ProfileDetails();
+
+                return Profile.Details;
+            }
+        }
+
+        public ProfilePlayerInformation PlayerInformation
+        {
+            get
+            {
+                if (Profile.UseGlobalPlayerInformation)
+                    return _globalPlayerInformationDraft;
+
+                if (Details.PlayerInformation == null)
+                    Details.PlayerInformation = new ProfilePlayerInformation();
+
+                return Details.PlayerInformation;
+            }
+        }
+
+        public void SetUseGlobalPlayerInformation(bool useGlobal)
+        {
+            if (Profile == null || Profile.UseGlobalPlayerInformation == useGlobal)
+                return;
+
+            Profile.UseGlobalPlayerInformation = useGlobal;
+            ProfileChanged?.Invoke();
+        }
 
         public event Action<string> StatusChanged;
         public event Action ProfileChanged;
@@ -213,6 +248,9 @@ namespace rp.spark.Services
                 if (Profile.UseGlobalOutOfCharacterInfo)
                     _globalOocInfo.Save(Profile.AccountName, _globalOocInfoDraft);
 
+                if (Profile.UseGlobalPlayerInformation)
+                    _globalOocInfo.SavePlayerInformation(Profile.AccountName, _globalPlayerInformationDraft);
+
                 _profiles.Save(Profile);
                 RefreshProfiles(Profile.ProfileId);
                 SetStatus(string.IsNullOrWhiteSpace(Profile.AccountName)
@@ -359,6 +397,7 @@ namespace rp.spark.Services
                 State?.AccountName);
 
             _globalOocInfoDraft = _globalOocInfo.Get(accountName);
+            _globalPlayerInformationDraft = _globalOocInfo.GetPlayerInformation(accountName);
         }
 
         private void LoadGlanceDraft()

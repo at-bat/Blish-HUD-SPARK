@@ -43,6 +43,7 @@ namespace rp.spark.UI
         private TabbedWindow2 _savedProfilesWindow;
         private TabbedWindow2 _profileViewerWindow;
         private ProfileViewerView _profileViewerView;
+        private ProfileDetailsViewerView _profileDetailsViewerView;
         private ProfileNotesView _profileNotesView;
         private StandardWindow _onlineListWindow;
         private SparkCompactWindow _nearbyWindow;
@@ -310,6 +311,7 @@ namespace rp.spark.UI
             _profileActions.SaveToRecent(profile, presence);
 
             _profileViewerView?.SetProfile(profile, presence);
+            _profileDetailsViewerView?.SetProfile(profile);
             _profileNotesView?.SetProfile(profile, presence);
             _profileViewerWindow.Show();
         }
@@ -351,6 +353,12 @@ namespace rp.spark.UI
 
             _profileWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfilePrefsIcon),
+                () => new ProfileDetailsEditorView(_profileEditorSession),
+                "Details",
+                115));
+
+            _profileWindow.Tabs.Add(new Tab(
+                _windowBuilder.IconFromAsset(ProfilePrefsIcon),
                 () => new ProfileEditorPreferencesView(_profileEditorSession),
                 "Preferences",
                 120));
@@ -385,6 +393,16 @@ namespace rp.spark.UI
                 100));
 
             _profileViewerWindow.Tabs.Add(new Tab(
+                _windowBuilder.IconFromAsset(ProfilePrefsIcon),
+                () =>
+                {
+                    _profileDetailsViewerView = new ProfileDetailsViewerView(_viewedProfile);
+                    return _profileDetailsViewerView;
+                },
+                "Details",
+                110));
+
+            _profileViewerWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfileSelectionIcon),
                 () =>
                 {
@@ -396,7 +414,7 @@ namespace rp.spark.UI
                     return _profileNotesView;
                 },
                 "Notes",
-                110));
+                120));
         }
 
         private void CreateOnlineListWindow()
@@ -671,6 +689,7 @@ namespace rp.spark.UI
             _windowBuilder.DisposeWindow(_profileViewerWindow);
             _profileViewerWindow = null;
             _profileViewerView = null;
+            _profileDetailsViewerView = null;
             _profileNotesView = null;
             _viewedProfile = null;
             _viewedPresence = null;
@@ -690,6 +709,7 @@ namespace rp.spark.UI
             _windowBuilder.DisposeWindow(_profileViewerWindow);
             _profileViewerWindow = null;
             _profileViewerView = null;
+            _profileDetailsViewerView = null;
             _profileNotesView = null;
 
             _windowBuilder.DisposeWindow(_onlineListWindow);

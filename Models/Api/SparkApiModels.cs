@@ -89,6 +89,8 @@ namespace rp.spark.Models.Api
 
         public string Description { get; set; } = string.Empty;
 
+        public ProfileDetails Details { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -115,6 +117,7 @@ namespace rp.spark.Models.Api
                 DiscoveryTags = ProfileDiscoveryMapper.FromProfile(profile),
                 KnownFor = profile?.KnownFor?.Trim() ?? string.Empty,
                 Description = profile?.Description?.Trim() ?? string.Empty,
+                Details = profile?.Details,
                 CreatedAt = profile?.CreatedAt ?? DateTime.UtcNow,
                 UpdatedAt = profile?.UpdatedAt ?? DateTime.UtcNow
             };
@@ -148,6 +151,7 @@ namespace rp.spark.Models.Api
                 DiscoveryTags = ProfileDiscoveryMapper.Normalize(DiscoveryTags),
                 KnownFor = KnownFor,
                 Description = Description,
+                Details = Details,
                 CreatedAt = CreatedAt,
                 UpdatedAt = UpdatedAt
             };

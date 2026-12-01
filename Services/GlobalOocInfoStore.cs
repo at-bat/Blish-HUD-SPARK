@@ -1,4 +1,5 @@
-﻿using Blish_HUD;
+using Blish_HUD;
+using Newtonsoft.Json;
 using Blish_HUD.Modules.Managers;
 using rp.spark.Models;
 using System;
@@ -12,8 +13,10 @@ namespace rp.spark.Services
         private static readonly Logger Logger = Logger.GetLogger<GlobalOocInfoStore>();
 
         private readonly string _path;
+        private readonly string _playerInformationPath;
         private readonly object _storeLock = new object();
         private Dictionary<string, string> _entries;
+        private Dictionary<string, ProfilePlayerInformation> _playerInformationEntries;
 
         public event Action<string> GlobalOocInfoChanged;
 
@@ -21,6 +24,7 @@ namespace rp.spark.Services
         {
             var sparkDirectory = directoriesManager.GetFullDirectoryPath("spark");
             _path = Path.Combine(sparkDirectory, "global-ooc-info.json");
+            _playerInformationPath = Path.Combine(sparkDirectory, "global-player-information.json");
 
             FileStore.EnsureDirectory(sparkDirectory, Logger, "SPARK");
         }
@@ -88,6 +92,77 @@ namespace rp.spark.Services
             return profile.UseGlobalOutOfCharacterInfo
                 ? Get(profile.AccountName)
                 : profile.OutOfCharacterInfo?.Trim() ?? string.Empty;
+        }
+
+        public ProfilePlayerInformation GetPlayerInformation(string accountName)
+        {
+            var key = NormalizeAccountName(accountName);
+            if (string.IsNullOrWhiteSpace(key))
+                return new ProfilePlayerInformation();
+
+            lock (_storeLock)
+            {
+                EnsurePlayerInformationLoaded();
+                if (_playerInformationEntries.TryGetValue(key, out var information) && information != null)
+                    return information.Copy();
+
+                return new ProfilePlayerInformation();
+            }
+        }
+
+        public void SavePlayerInformation(string accountName, ProfilePlayerInformation information)
+        {
+            var key = NormalizeAccountName(accountName);
+            if (string.IsNullOrWhiteSpace(key))
+                throw new InvalidOperationException("Cannot save shared Player Information without an account name.");
+
+            var value = (information ?? new ProfilePlayerInformation()).Copy();
+            var validation = new ProfileValidationResult();
+            ProfileValidator.ValidatePlayerInformation(value, validation);
+            if (!validation.IsValid)
+                throw new InvalidOperationException(string.Join(Environment.NewLine, validation.Errors));
+
+            lock (_storeLock)
+            {
+                EnsurePlayerInformationLoaded();
+                if (_playerInformationEntries.TryGetValue(key, out var existing)
+                    && existing != null
+                    && string.Equals(JsonConvert.SerializeObject(existing.Copy()), JsonConvert.SerializeObject(value), StringComparison.Ordinal))
+                    return;
+
+                var entries = new Dictionary<string, ProfilePlayerInformation>(_playerInformationEntries, StringComparer.OrdinalIgnoreCase);
+                entries[key] = value;
+                if (!FileStore.TryWrite(_playerInformationPath, entries, Logger, "SPARK shared Player Information"))
+                    throw new InvalidOperationException("Could not save shared Player Information. Check file permissions and try again.");
+
+                _playerInformationEntries = entries;
+            }
+
+            GlobalOocInfoChanged?.Invoke(key);
+        }
+
+        public ProfileDetails GetEffectiveDetails(CharacterProfile profile)
+        {
+            if (profile?.UseGlobalPlayerInformation != true)
+                return profile?.Details;
+
+            var details = new ProfileDetails();
+            if (profile.Details != null)
+                details = JsonConvert.DeserializeObject<ProfileDetails>(JsonConvert.SerializeObject(profile.Details));
+
+            details.PlayerInformation = GetPlayerInformation(profile.AccountName);
+            return details;
+        }
+
+        private void EnsurePlayerInformationLoaded()
+        {
+            if (_playerInformationEntries != null)
+                return;
+
+            var entries = FileStore.ReadFile<Dictionary<string, ProfilePlayerInformation>>(_playerInformationPath, Logger, "SPARK shared Player Information");
+            _playerInformationEntries = new Dictionary<string, ProfilePlayerInformation>(StringComparer.OrdinalIgnoreCase);
+            if (entries != null)
+                _playerInformationEntries = new Dictionary<string, ProfilePlayerInformation>(entries, StringComparer.OrdinalIgnoreCase);
         }
 
         private void EnsureLoaded()

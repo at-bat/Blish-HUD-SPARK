@@ -1,4 +1,5 @@
 using Blish_HUD;
+using Newtonsoft.Json;
 using rp.spark.Models;
 using rp.spark.Models.Api;
 using System;
@@ -20,6 +21,7 @@ namespace rp.spark.Services
         private readonly ServerSync _serverSync;
         private readonly SparkSettings _settings;
         private readonly ProfileActions _profileActions;
+        private readonly GlobalOocInfoStore _globalOocInfo;
 
         public ProfileLoader(
             ProfileRepository profileRepository,
@@ -28,7 +30,8 @@ namespace rp.spark.Services
             PresenceLoop presenceLoop,
             ServerSync serverSync,
             SparkSettings settings,
-            ProfileActions profileActions)
+            ProfileActions profileActions,
+            GlobalOocInfoStore globalOocInfo)
         {
             _profileRepository = profileRepository;
             _playerState = playerState;
@@ -37,6 +40,7 @@ namespace rp.spark.Services
             _serverSync = serverSync;
             _settings = settings;
             _profileActions = profileActions;
+            _globalOocInfo = globalOocInfo;
         }
 
         public ProfileViewData LoadMyProfile()
@@ -72,6 +76,10 @@ namespace rp.spark.Services
 
             profile.IsCharacterVerified = state.IsCharacterApiVerified;
 
+            if (profile.UseGlobalPlayerInformation)
+                profile = JsonConvert.DeserializeObject<CharacterProfile>(JsonConvert.SerializeObject(profile));
+
+            profile.Details = _globalOocInfo.GetEffectiveDetails(profile);
             var presence = _presenceService.BuildPresence(state, profile);
             return new ProfileViewData(profile, presence);
         }

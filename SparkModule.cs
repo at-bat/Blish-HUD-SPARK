@@ -114,7 +114,8 @@ namespace rp.spark
                 _sparkSettings,
                 _presenceLoop,
                 _profileRepository,
-                _tokens);
+                _tokens,
+                _globalOocInfo);
 
             _profileActions = new ProfileActions(
                 _profileCache,
@@ -132,7 +133,8 @@ namespace rp.spark
                 _presenceLoop,
                 _sync,
                 _sparkSettings,
-                _profileActions);
+                _profileActions,
+                _globalOocInfo);
 
             _serviceHost = new ServiceHost();
             _serviceHost.Add(_presenceLoop, service => service.Start());
@@ -258,7 +260,7 @@ namespace rp.spark
                         state.AccountName,
                         state.OfficialCharacterName);
 
-                    if (activeProfile?.UseGlobalOutOfCharacterInfo == true)
+                    if (activeProfile != null && (activeProfile.UseGlobalOutOfCharacterInfo || activeProfile.UseGlobalPlayerInformation))
                     {
                         _profileRepository.Save(activeProfile);
                         return;

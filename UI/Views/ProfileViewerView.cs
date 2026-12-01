@@ -981,7 +981,7 @@ namespace rp.spark.UI.Views
                 : outOfCharacterInfo.Trim();
         }
 
-        private static IEnumerable<string> WrapTextLines(
+        internal static IEnumerable<string> WrapTextLines(
             string text,
             float maxWidth,
             MonoGame.Extended.BitmapFonts.BitmapFont font)
