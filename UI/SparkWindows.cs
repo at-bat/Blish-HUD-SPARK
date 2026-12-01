@@ -337,7 +337,7 @@ namespace rp.spark.UI
         private void CreateProfileWindow()
         {
             _windowBuilder.DisposeWindow(_profileWindow);
-            _profileWindow = _windowBuilder.MakeTabbedWindow("Profile Editor", "rp.spark.profile-window");
+            _profileWindow = _windowBuilder.MakeTabbedWindow("Profile Editor", "rp.spark.profile-window", 840);
 
             _profileWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfileSelectionIcon),

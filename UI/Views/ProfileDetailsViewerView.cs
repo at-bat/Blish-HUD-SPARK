@@ -45,7 +45,6 @@ namespace rp.spark.UI.Views
             var viewport = SparkFormLayout.AddVerticalStack(_buildPanel, 0, 0, size.X, size.Y, 0, true);
             var content = SparkFormLayout.AddAutoStack(viewport, width, 12);
             var details = _profile.Details ?? new ProfileDetails();
-            var hasContent = BuildHeader(content, details, width);
 
             var left = new[]
             {
@@ -62,22 +61,7 @@ namespace rp.spark.UI.Views
                 new KeyValuePair<string, string>("Languages", details.Languages)
             }.Where(field => !string.IsNullOrWhiteSpace(field.Value)).ToList();
 
-            if (left.Count > 0 || right.Count > 0)
-            {
-                hasContent = true;
-                ProfileDetailsUI.AddHeading(content, "Character Details", width);
-                for (var index = 0; index < Math.Max(left.Count, right.Count); index++)
-                {
-                    var first = new KeyValuePair<string, string>();
-                    var second = new KeyValuePair<string, string>();
-                    if (index < left.Count)
-                        first = left[index];
-                    if (index < right.Count)
-                        second = right[index];
-
-                    AddPair(content, first, second, width);
-                }
-            }
+            var hasContent = BuildHeader(content, details, width, left, right);
 
             var custom = (details.CustomFields ?? new List<ProfileCustomField>())
                 .Where(field => field != null && !string.IsNullOrWhiteSpace(field.Name) && !string.IsNullOrWhiteSpace(field.Value))
@@ -86,6 +70,7 @@ namespace rp.spark.UI.Views
             {
                 hasContent = true;
                 ProfileDetailsUI.AddHeading(content, "Additional Details", width);
+                var customRows = SparkFormLayout.AddAutoStack(content, width, 0);
                 for (var index = 0; index < custom.Count; index += 2)
                 {
                     var first = new KeyValuePair<string, string>(custom[index].Name, custom[index].Value);
@@ -93,7 +78,7 @@ namespace rp.spark.UI.Views
                     if (index + 1 < custom.Count)
                         second = new KeyValuePair<string, string>(custom[index + 1].Name, custom[index + 1].Value);
 
-                    AddPair(content, first, second, width);
+                    AddPair(customRows, first, second, width);
                 }
             }
 
@@ -103,11 +88,13 @@ namespace rp.spark.UI.Views
             {
                 hasContent = true;
                 ProfileDetailsUI.AddHeading(content, "Player Information", width);
-                if (!string.IsNullOrWhiteSpace(player.Languages) || !string.IsNullOrWhiteSpace(player.TimeZone))
-                    AddPair(content, new KeyValuePair<string, string>("Languages", player.Languages), new KeyValuePair<string, string>("Time Zone", player.TimeZone), width);
+                var playerRows = SparkFormLayout.AddAutoStack(content, width, 0);
 
-                AddPlayerFact(content, "Availability", player.Availability, width);
-                AddWebsite(content, player.Website, width);
+                if (!string.IsNullOrWhiteSpace(player.Languages) || !string.IsNullOrWhiteSpace(player.TimeZone))
+                    AddPair(playerRows, new KeyValuePair<string, string>("Languages", player.Languages), new KeyValuePair<string, string>("Time Zone", player.TimeZone), width);
+
+                AddPlayerFact(playerRows, "Availability", player.Availability, width);
+                AddWebsite(playerRows, player.Website, width);
             }
 
             if (!hasContent)
@@ -117,30 +104,53 @@ namespace rp.spark.UI.Views
             }
         }
 
-        private bool BuildHeader(FlowPanel content, ProfileDetails details, int width)
+        private bool BuildHeader(FlowPanel content, ProfileDetails details, int width, List<KeyValuePair<string, string>> left, List<KeyValuePair<string, string>> right)
         {
             var header = new Panel { Width = width, Parent = content };
             var hasPersonality = ProfileDetailsUI.AddPersonality(header, details.PersonalityType, width - 115);
-            var nameWidth = width;
+            var factsWidth = width;
             if (hasPersonality)
-                nameWidth -= 140;
+                factsWidth -= 140;
 
-            var height = ProfileDetailsUI.AddText(header, ProfileText.DisplayName(_profile), 0, 0, nameWidth, GameService.Content.DefaultFont32, Color.White, 40);
+            var height = ProfileDetailsUI.AddText(header, ProfileText.DisplayName(_profile), 0, 0, factsWidth, GameService.Content.DefaultFont32, Color.White, 40);
+            var y = height + 8;
+            if (left.Count > 0 || right.Count > 0)
+            {
+                SparkViewUI.AddLabel(header, "Character Details", 0, height + 4, factsWidth, 28, GameService.Content.DefaultFont18, ProfileDetailsUI.HeadingColor, true);
+                y = height + 40;
+                for (var index = 0; index < Math.Max(left.Count, right.Count); index++)
+                {
+                    var first = new KeyValuePair<string, string>();
+                    var second = new KeyValuePair<string, string>();
+                    if (index < left.Count)
+                        first = left[index];
+                    if (index < right.Count)
+                        second = right[index];
+
+                    var rightInset = 0;
+                    if (hasPersonality && y < 90)
+                        rightInset = 140;
+
+                    y += AddPair(header, first, second, width, y, rightInset);
+                }
+            }
+
+            header.Height = y;
             if (hasPersonality)
-                height = Math.Max(100, height);
+                header.Height = Math.Max(header.Height, 90);
 
-            header.Height = height + 8;
-            return hasPersonality;
+            return hasPersonality || left.Count > 0 || right.Count > 0;
         }
 
-        private static void AddPair(FlowPanel content, KeyValuePair<string, string> first, KeyValuePair<string, string> second, int width)
+        private static int AddPair(Container content, KeyValuePair<string, string> first, KeyValuePair<string, string> second, int width, int y = 0, int rightInset = 0)
         {
             const int gap = 30;
             var columnWidth = (width - gap) / 2;
-            var row = new Panel { Width = width, Parent = content };
+            var row = new Panel { Location = new Point(0, y), Width = width, Parent = content };
             var leftHeight = ProfileDetailsUI.AddFact(row, first.Key, first.Value, 0, 0, columnWidth);
-            var rightHeight = ProfileDetailsUI.AddFact(row, second.Key, second.Value, columnWidth + gap, 0, columnWidth);
+            var rightHeight = ProfileDetailsUI.AddFact(row, second.Key, second.Value, columnWidth + gap, 0, columnWidth - rightInset);
             row.Height = Math.Max(leftHeight, rightHeight);
+            return row.Height;
         }
 
         private static void AddPlayerFact(FlowPanel content, string title, string value, int width)
@@ -157,29 +167,25 @@ namespace rp.spark.UI.Views
             if (string.IsNullOrWhiteSpace(value))
                 return;
 
-            if (!ProfileValidator.TryGetWebsite(value, out var address))
-            {
-                AddPlayerFact(content, "Website", value, width);
-                return;
-            }
-
+            var address = ProfileValidator.GetWebsiteAddress(value);
             var row = new Panel { Width = width, Parent = content };
             ProfileDetailsUI.AddText(row, "Website", 0, 0, width, GameService.Content.DefaultFont14, ProfileDetailsUI.HeadingColor, 22);
             var button = SparkViewUI.AddButton(row, "Open website", 0, 26, 150, 32);
-            button.BasicTooltipText = address.AbsoluteUri;
-            button.Click += (s, e) => OpenWebsite(address.AbsoluteUri);
-            var hostHeight = ProfileDetailsUI.AddText(row, address.Host, 164, 30, width - 164, GameService.Content.DefaultFont16, SparkViewUI.SecondaryTextColor);
-            row.Height = Math.Max(62, 30 + hostHeight);
+            button.BasicTooltipText = address;
+            button.Click += (s, e) => OpenWebsite(address);
+            var addressHeight = ProfileDetailsUI.AddText(row, address, 164, 30, width - 164, GameService.Content.DefaultFont16, SparkViewUI.SecondaryTextColor);
+            row.Height = Math.Max(62, 30 + addressHeight);
         }
 
         private static void OpenWebsite(string value)
         {
-            if (!ProfileValidator.TryGetWebsite(value, out var address))
+            var address = ProfileValidator.GetWebsiteAddress(value);
+            if (address.Length == 0)
                 return;
 
             try
             {
-                Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
             }
             catch
             {

@@ -155,25 +155,20 @@ namespace rp.spark.Services
             ValidateShortText(information.Availability, "Availability", ProfileLimits.MaxPlayerAvailabilityLength, result);
             ValidateShortText(information.Languages, "Player languages", ProfileLimits.MaxProfileDetailLength, result);
             ValidateShortText(information.Website, "Website", ProfileLimits.MaxWebsiteLength, result);
-
-            if (!string.IsNullOrWhiteSpace(information.Website) && !TryGetWebsite(information.Website, out _))
-                result.AddError("Website must be a valid address.");
         }
 
-        // Fix this later to be less strict maybe, UX feels bad
-        public static bool TryGetWebsite(string value, out Uri address)
+        public static string GetWebsiteAddress(string value)
         {
-            address = null;
             var text = value?.Trim() ?? string.Empty;
-            if (text.Length == 0 || text.Any(char.IsWhiteSpace))
-                return false;
+            if (text.Length == 0)
+                return string.Empty;
 
-            if (!Uri.TryCreate(text, UriKind.Absolute, out address))
-                return false;
+            if (text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                text = text.Substring(8);
+            else if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                text = text.Substring(7);
 
-            return (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps)
-                && !string.IsNullOrEmpty(address.Host)
-                && string.IsNullOrEmpty(address.UserInfo);
+            return "https://" + text.TrimStart('/');
         }
 
         private static void ValidateShortText(string value, string label, int maxLength, ProfileValidationResult result, bool required = false)

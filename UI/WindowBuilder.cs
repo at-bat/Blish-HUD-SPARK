@@ -32,12 +32,14 @@ namespace rp.spark.UI
         private AsyncTexture2D _windowBackground;
         private AsyncTexture2D _windowEmblem;
 
-        public TabbedWindow2 MakeTabbedWindow(string subtitle, string id)
+        public TabbedWindow2 MakeTabbedWindow(string subtitle, string id, int contentWidth = TabbedWindowContentWidth)
         {
+            var contentBounds = TabbedWindowContentBounds;
+            contentBounds.Width = contentWidth;
             var window = new TabbedWindow2(
                 GetWindowBackground(),
                 StandardWindowBounds,
-                TabbedWindowContentBounds)
+                contentBounds)
             {
                 Parent = GameService.Graphics.SpriteScreen,
                 Title = "SPARK",
