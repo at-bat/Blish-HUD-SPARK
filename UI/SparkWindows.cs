@@ -17,6 +17,7 @@ namespace rp.spark.UI
         private const int RecentlySeenIcon = 156680;
         private const int BookmarkIcon = 156722;
         private const int ChatSplitterIcon = 2338896;
+        private const int ProfileDetailsIcon = 156720;
 
         private static readonly Point NearbyWindowSize = new Point(640, 350);
         private static readonly Point NearbyWindowDefaultLocation = new Point(40, 240);
@@ -352,7 +353,7 @@ namespace rp.spark.UI
                 110));
 
             _profileWindow.Tabs.Add(new Tab(
-                _windowBuilder.IconFromAsset(ProfilePrefsIcon),
+                _windowBuilder.IconFromAsset(ProfileDetailsIcon),
                 () => new ProfileDetailsEditorView(_profileEditorSession),
                 "Details",
                 115));
@@ -393,7 +394,7 @@ namespace rp.spark.UI
                 100));
 
             _profileViewerWindow.Tabs.Add(new Tab(
-                _windowBuilder.IconFromAsset(ProfilePrefsIcon),
+                _windowBuilder.IconFromAsset(ProfileDetailsIcon),
                 () =>
                 {
                     _profileDetailsViewerView = new ProfileDetailsViewerView(_viewedProfile);

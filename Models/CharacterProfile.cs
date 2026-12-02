@@ -53,15 +53,15 @@ namespace rp.spark.Models
         public static readonly KeyValuePair<string, string>[] PersonalityOptions =
         {
             new KeyValuePair<string, string>("Hidden", "Don't show"),
-            new KeyValuePair<string, string>("Charming", "Charming"),
-            new KeyValuePair<string, string>("Captivating", "Captivating"),
-            new KeyValuePair<string, string>("Honorable", "Honorable"),
-            new KeyValuePair<string, string>("Noble", "Noble"),
-            new KeyValuePair<string, string>("Brute", "Brute"),
             new KeyValuePair<string, string>("Barbaric", "Barbaric"),
+            new KeyValuePair<string, string>("Brute", "Brute"),
+            new KeyValuePair<string, string>("Captivating", "Captivating"),
+            new KeyValuePair<string, string>("Charming", "Charming"),
             new KeyValuePair<string, string>("Diplomatic", "Diplomatic"),
-            new KeyValuePair<string, string>("Scoundrel", "Scoundrel"),
+            new KeyValuePair<string, string>("Honorable", "Honorable"),
             new KeyValuePair<string, string>("Militant", "Militant"),
+            new KeyValuePair<string, string>("Noble", "Noble"),
+            new KeyValuePair<string, string>("Scoundrel", "Scoundrel"),
             new KeyValuePair<string, string>("Unpredictable", "Unpredictable")
         };
 
