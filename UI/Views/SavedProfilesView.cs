@@ -138,18 +138,18 @@ namespace rp.spark.UI.Views
         {
             if (_mode == SavedProfilesMode.Bookmarks)
             {
-                ProfileListViewUI.AddHeader(parent, "Character", 0, 215);
-                ProfileListViewUI.AddHeader(parent, "Race", 225, 95);
-                ProfileListViewUI.AddHeader(parent, "Account", 330, 160);
-                ProfileListViewUI.AddHeader(parent, "Bookmarked", 500, 135);
-                ProfileListViewUI.AddHeader(parent, "Action", 650, 100);
+                ProfileListViewUI.AddHeader(parent, "Character", 0, ProfileListViewUI.BodyWidth - 545);
+                ProfileListViewUI.AddHeader(parent, "Race", ProfileListViewUI.BodyWidth - 535, 95);
+                ProfileListViewUI.AddHeader(parent, "Account", ProfileListViewUI.BodyWidth - 430, 160);
+                ProfileListViewUI.AddHeader(parent, "Bookmarked", ProfileListViewUI.BodyWidth - 260, 135);
+                ProfileListViewUI.AddHeader(parent, "Action", ProfileListViewUI.BodyWidth - 110, 100);
                 return;
             }
 
-            ProfileListViewUI.AddHeader(parent, "Character", 28, 212);
-            ProfileListViewUI.AddHeader(parent, "Race", 250, 110);
-            ProfileListViewUI.AddHeader(parent, "Account", 370, 170);
-            ProfileListViewUI.AddHeader(parent, "Saved", 550, 205);
+            ProfileListViewUI.AddHeader(parent, "Character", 28, ProfileListViewUI.BodyWidth - 548);
+            ProfileListViewUI.AddHeader(parent, "Race", ProfileListViewUI.BodyWidth - 510, 110);
+            ProfileListViewUI.AddHeader(parent, "Account", ProfileListViewUI.BodyWidth - 390, 170);
+            ProfileListViewUI.AddHeader(parent, "Saved", ProfileListViewUI.BodyWidth - 210, 205);
         }
 
         private void HandleSavedProfilesChanged()
@@ -287,10 +287,10 @@ namespace rp.spark.UI.Views
 
             if (_mode == SavedProfilesMode.Bookmarks)
             {
-                _profileList.AddCell(row, ProfileText.SavedCharacterName(savedProfile), 8, 8, 210, Color.White);
-                _profileList.AddCell(row, ProfileText.SavedRace(savedProfile), 225, 8, 95, secondary);
-                _profileList.AddCell(row, ProfileText.SavedAccountName(savedProfile), 330, 8, 160, secondary);
-                _profileList.AddCell(row, GetSavedTime(savedProfile), 500, 8, 135, secondary);
+                _profileList.AddCell(row, ProfileText.SavedCharacterName(savedProfile), 8, 8, ProfileListViewUI.BodyWidth - 550, Color.White);
+                _profileList.AddCell(row, ProfileText.SavedRace(savedProfile), ProfileListViewUI.BodyWidth - 535, 8, 95, secondary);
+                _profileList.AddCell(row, ProfileText.SavedAccountName(savedProfile), ProfileListViewUI.BodyWidth - 430, 8, 160, secondary);
+                _profileList.AddCell(row, GetSavedTime(savedProfile), ProfileListViewUI.BodyWidth - 260, 8, 135, secondary);
 
                 AddRemoveButton(row, savedProfile);
             }
@@ -298,10 +298,10 @@ namespace rp.spark.UI.Views
             {
                 AddBookmarkMarker(row, savedProfile);
 
-                _profileList.AddCell(row, ProfileText.SavedCharacterName(savedProfile), 30, 8, 210, Color.White);
-                _profileList.AddCell(row, ProfileText.SavedRace(savedProfile), 250, 8, 110, secondary);
-                _profileList.AddCell(row, ProfileText.SavedAccountName(savedProfile), 370, 8, 170, secondary);
-                _profileList.AddCell(row, GetSavedTime(savedProfile), 550, 8, 205, secondary);
+                _profileList.AddCell(row, ProfileText.SavedCharacterName(savedProfile), 30, 8, ProfileListViewUI.BodyWidth - 550, Color.White);
+                _profileList.AddCell(row, ProfileText.SavedRace(savedProfile), ProfileListViewUI.BodyWidth - 510, 8, 110, secondary);
+                _profileList.AddCell(row, ProfileText.SavedAccountName(savedProfile), ProfileListViewUI.BodyWidth - 390, 8, 170, secondary);
+                _profileList.AddCell(row, GetSavedTime(savedProfile), ProfileListViewUI.BodyWidth - 210, 8, 205, secondary);
             }
 
             ProfileScrollList.AddInteractionLayer(row, MakeTooltip(savedProfile), 
@@ -319,7 +319,7 @@ namespace rp.spark.UI.Views
             var removeButton = new StandardButton
             {
                 Text = "Remove",
-                Location = new Point(650, 5),
+                Location = new Point(ProfileListViewUI.BodyWidth - 110, 5),
                 Size = new Point(90, 30),
                 Parent = row,
                 ZIndex = 101

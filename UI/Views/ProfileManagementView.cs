@@ -14,7 +14,7 @@ namespace rp.spark.UI.Views
 {
     public class ProfileManagementView : View
     {
-        private const int FormWidth = 760;
+        private const int FormWidth = WindowBuilder.FormContentWidth;
         private const int FormHeight = 360;
         private const int StatusY = 390;
 
@@ -52,7 +52,7 @@ namespace rp.spark.UI.Views
             var profileGroup = SparkFormLayout.AddAutoStack(form, FormWidth, 0);
 
             SparkFormLayout.AddLabel(profileGroup, "Profile", FormWidth);
-            _profileDropdown = SparkFormLayout.AddDropdown(profileGroup, new string[0], null, 300);
+            _profileDropdown = SparkFormLayout.AddDropdown(profileGroup, new string[0], null, FormWidth - 345);
 
             _profileDropdown.ValueChanged += (s, e) =>
             {
@@ -73,7 +73,7 @@ namespace rp.spark.UI.Views
                 nameRow,
                 string.Empty,
                 string.Empty,
-                360,
+                FormWidth - 345,
                 maxLength: ProfileLimits.MaxProfileNameLength);
 
             _profileName.TextChanged += (s, e) =>
@@ -168,8 +168,8 @@ namespace rp.spark.UI.Views
             SparkFormLayout.AddLabel(importGroup, "Import from another character", FormWidth);
             var importRow = SparkFormLayout.AddRow(importGroup, FormWidth, 35, 10);
 
-            _importChar = SparkFormLayout.AddDropdown(importRow, new string[0], null, 250);
-            _importProfile = SparkFormLayout.AddDropdown(importRow, new string[0], null, 250);
+            _importChar = SparkFormLayout.AddDropdown(importRow, new string[0], null, (FormWidth - 160) / 2);
+            _importProfile = SparkFormLayout.AddDropdown(importRow, new string[0], null, (FormWidth - 160) / 2);
             _importProfile.Enabled = false;
 
             _importButton = SparkFormLayout.AddButton(importRow, "Import Profile", 140, enabled: false);
@@ -203,7 +203,7 @@ namespace rp.spark.UI.Views
                 buildPanel,
                 _session.StatusText,
                 new Point(0, StatusY),
-                new Point(760, 30));
+                new Point(FormWidth, 30));
 
             ProfileEditorUI.AddHeaderLabel(buildPanel, _session);
         }

@@ -16,7 +16,8 @@ namespace rp.spark.UI
         private const int WindowEmblemAssetId = 3307061;
         private const int TabbedWindowContentX = 96;
         private const int TabbedWindowContentY = 22;
-        private const int TabbedWindowContentWidth = 783;
+        public const int TabbedWindowContentWidth = 840;
+        public const int FormContentWidth = TabbedWindowContentWidth - 20;
         private const int TabbedWindowContentBottom = 676;
 
         private static readonly Rectangle StandardWindowBounds = new Rectangle(40, 26, 913, 691);

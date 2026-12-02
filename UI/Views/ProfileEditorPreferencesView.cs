@@ -12,9 +12,9 @@ namespace rp.spark.UI.Views
 {
     public class ProfileEditorPreferencesView : View
     {
-        private const int FormWidth = 760;
+        private const int FormWidth = WindowBuilder.FormContentWidth;
         private const int FormHeight = 500;
-        private const int CheckboxWidth = 230;
+        private const int CheckboxWidth = (FormWidth - 30) / CheckboxColumns;
         private const int CheckboxHeight = 30;
         private const int CheckboxColumns = 3;
         private const int CheckboxGap = 5;

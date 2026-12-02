@@ -126,6 +126,7 @@ namespace rp.spark.UI.Views
 
         private int BuildHeader(Container buildPanel)
         {
+            var actionsX = buildPanel.ContentRegion.Width - 378;
             var displayName = ProfileText.DisplayName(_profile);
             var pronouns = GetPronounsText();
             var officialName = _profile.CharacterName?.Trim() ?? string.Empty;
@@ -202,7 +203,7 @@ namespace rp.spark.UI.Views
                     TextColor = new Color(220, 220, 220),
                     WrapText = false,
                     Location = new Point(0, characterDetailsY),
-                    Size = new Point(480, 25),
+                    Size = new Point(actionsX + 75, 25),
                     Parent = buildPanel
                 };
             }
@@ -218,7 +219,7 @@ namespace rp.spark.UI.Views
                     TextColor = new Color(220, 220, 220),
                     WrapText = false,
                     Location = new Point(0, metadataY),
-                    Size = new Point(480, 25),
+                    Size = new Point(actionsX + 75, 25),
                     Parent = buildPanel
                 };
             }
@@ -230,7 +231,7 @@ namespace rp.spark.UI.Views
             var copyNameButton = new StandardButton
             {
                 Text = "Copy Name",
-                Location = new Point(405, 8),
+                Location = new Point(actionsX, 8),
                 Size = new Point(90, 30),
                 Parent = buildPanel
             };
@@ -244,7 +245,7 @@ namespace rp.spark.UI.Views
             var bookmarkButton = new StandardButton
             {
                 Text = GetBookmarkButtonText(),
-                Location = new Point(503, 8),
+                Location = new Point(actionsX + 98, 8),
                 Size = new Point(125, 30),
                 Parent = buildPanel
             };
@@ -260,7 +261,7 @@ namespace rp.spark.UI.Views
             var blockButton = new StandardButton
             {
                 Text = GetBlockButtonText(),
-                Location = new Point(636, 8),
+                Location = new Point(actionsX + 231, 8),
                 Size = new Point(64, 30),
                 Parent = buildPanel
             };
@@ -276,7 +277,7 @@ namespace rp.spark.UI.Views
             var reportButton = new StandardButton
             {
                 Text = "Report",
-                Location = new Point(708, 8),
+                Location = new Point(actionsX + 303, 8),
                 Size = new Point(70, 30),
                 Parent = buildPanel
             };
@@ -297,7 +298,7 @@ namespace rp.spark.UI.Views
                 Text = string.Empty,
                 Font = GameService.Content.DefaultFont12,
                 TextColor = new Color(220, 220, 220),
-                Location = new Point(500, 42),
+                Location = new Point(actionsX + 95, 42),
                 Size = new Point(278, 48),
                 WrapText = true,
                 Parent = buildPanel

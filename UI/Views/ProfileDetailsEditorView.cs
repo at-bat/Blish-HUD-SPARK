@@ -13,7 +13,7 @@ namespace rp.spark.UI.Views
     // Short character facts and optional shared player details
     public class ProfileDetailsEditorView : View
     {
-        private const int FormWidth = 820;
+        private const int FormWidth = WindowBuilder.FormContentWidth;
         private const int ColumnGap = 30;
         private const int ColumnWidth = (FormWidth - ColumnGap) / 2;
         private readonly ProfileEditorSession _session;

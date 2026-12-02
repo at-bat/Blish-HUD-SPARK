@@ -11,7 +11,7 @@ namespace rp.spark.UI.Views
 {
     internal static class ProfileListViewUI
     {
-        public const int BodyWidth = 760;
+        public const int BodyWidth = WindowBuilder.FormContentWidth;
         public const int HeaderY = 92;
         public const int ListY = 128;
         public const int ListHeight = 400;
@@ -57,7 +57,7 @@ namespace rp.spark.UI.Views
             return new StandardButton
             {
                 Text = "Refresh",
-                Location = new Point(650, 0),
+                Location = new Point(BodyWidth - 110, 0),
                 Size = new Point(100, 30),
                 Parent = parent
             };
@@ -75,7 +75,7 @@ namespace rp.spark.UI.Views
             {
                 PlaceholderText = placeholderText,
                 Location = new Point(0, 40),
-                Size = new Point(250, 35),
+                Size = new Point(BodyWidth - 510, 35),
                 Parent = parent
             };
 
@@ -94,7 +94,7 @@ namespace rp.spark.UI.Views
 
             var searchFieldDropdown = new Dropdown
             {
-                Location = new Point(260, 40),
+                Location = new Point(BodyWidth - 500, 40),
                 Size = new Point(140, 35),
                 Parent = parent
             };
@@ -112,14 +112,14 @@ namespace rp.spark.UI.Views
                 Text = "Sort by:",
                 Font = GameService.Content.DefaultFont14,
                 TextColor = SecondaryTextColor,
-                Location = new Point(410, 48),
+                Location = new Point(BodyWidth - 350, 48),
                 Size = new Point(60, 24),
                 Parent = parent
             };
 
             var sortDropdown = new Dropdown
             {
-                Location = new Point(470, 40),
+                Location = new Point(BodyWidth - 290, 40),
                 Size = new Point(170, 35),
                 Parent = parent
             };

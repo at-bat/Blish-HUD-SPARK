@@ -98,7 +98,7 @@ namespace rp.spark.UI.Views
             {
                 Text = "Auto-refresh",
                 Checked = IsAutoRefreshEnabled(),
-                Location = new Point(510, 1),
+                Location = new Point(ProfileListViewUI.BodyWidth - 250, 1),
                 Size = new Point(130, 28),
                 Parent = buildPanel
             };
@@ -127,11 +127,11 @@ namespace rp.spark.UI.Views
 
         private static void BuildHeader(Container parent)
         {
-            ProfileListViewUI.AddHeader(parent, "Character", 28, 165);
-            ProfileListViewUI.AddHeader(parent, "Race", 200, 95);
-            ProfileListViewUI.AddHeader(parent, "Account", 305, 140);
-            ProfileListViewUI.AddHeader(parent, "Status", 455, 105);
-            ProfileListViewUI.AddHeader(parent, "Location", 570, 180);
+            ProfileListViewUI.AddHeader(parent, "Character", 28, ProfileListViewUI.BodyWidth - 595);
+            ProfileListViewUI.AddHeader(parent, "Race", ProfileListViewUI.BodyWidth - 560, 95);
+            ProfileListViewUI.AddHeader(parent, "Account", ProfileListViewUI.BodyWidth - 455, 140);
+            ProfileListViewUI.AddHeader(parent, "Status", ProfileListViewUI.BodyWidth - 305, 105);
+            ProfileListViewUI.AddHeader(parent, "Location", ProfileListViewUI.BodyWidth - 190, 180);
         }
 
         private void BuildSearchControls(Container parent)
@@ -450,11 +450,11 @@ namespace rp.spark.UI.Views
 
             AddBookmarkMarker(row, presence);
 
-            _profileList.AddCell(row, presence.VisibleName(), 30, 7, 163, Color.White);
-            _profileList.AddCell(row, ProfileText.PresenceRace(presence), 200, 7, 90, secondary);
-            _profileList.AddCell(row, presence.AccountName, 305, 7, 95, secondary);
-            _profileList.AddCell(row, ProfileLabels.StatusLabel(presence.Status), 455, 7, 105, ProfileStatusColors.Get(presence.Status));
-            _profileList.AddCell(row, ProfileText.PresenceLocation(presence), 570, 7, 180, secondary);
+            _profileList.AddCell(row, presence.VisibleName(), 30, 7, ProfileListViewUI.BodyWidth - 597, Color.White);
+            _profileList.AddCell(row, ProfileText.PresenceRace(presence), ProfileListViewUI.BodyWidth - 560, 7, 90, secondary);
+            _profileList.AddCell(row, presence.AccountName, ProfileListViewUI.BodyWidth - 455, 7, 140, secondary);
+            _profileList.AddCell(row, ProfileLabels.StatusLabel(presence.Status), ProfileListViewUI.BodyWidth - 305, 7, 105, ProfileStatusColors.Get(presence.Status));
+            _profileList.AddCell(row, ProfileText.PresenceLocation(presence), ProfileListViewUI.BodyWidth - 190, 7, 180, secondary);
 
             ProfileScrollList.AddInteractionLayer(
                 row,

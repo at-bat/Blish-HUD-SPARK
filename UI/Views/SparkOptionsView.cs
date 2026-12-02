@@ -10,7 +10,7 @@ namespace rp.spark.UI.Views
 {
     public class SparkOptionsView : View
     {
-        private const int ContentWidth = 660;
+        private const int ContentWidth = WindowBuilder.FormContentWidth - 8;
         private const int ControlHeight = 30;
 
         private static readonly string[] ProfileTooltipLineOptions =
@@ -60,14 +60,7 @@ namespace rp.spark.UI.Views
 
         protected override void Build(Container buildPanel)
         {
-            var stack = SparkFormLayout.AddVerticalStack(
-                buildPanel,
-                8,
-                8,
-                ContentWidth,
-                560,
-                8,
-                true);
+            var stack = SparkFormLayout.AddVerticalStack(buildPanel, 8, 8, ContentWidth + 20, 560, 8, true);
 
             SparkFormLayout.AddLabel(stack, "Privacy", ContentWidth, 28, GameService.Content.DefaultFont18, new Color(255, 233, 180), true);
 

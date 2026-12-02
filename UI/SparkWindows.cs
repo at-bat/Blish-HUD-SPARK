@@ -337,7 +337,7 @@ namespace rp.spark.UI
         private void CreateProfileWindow()
         {
             _windowBuilder.DisposeWindow(_profileWindow);
-            _profileWindow = _windowBuilder.MakeTabbedWindow("Profile Editor", "rp.spark.profile-window", 840);
+            _profileWindow = _windowBuilder.MakeTabbedWindow("Profile Editor", "rp.spark.profile-window");
 
             _profileWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfileSelectionIcon),
@@ -422,7 +422,7 @@ namespace rp.spark.UI
             _onlineListWindow = _windowBuilder.MakeWindow(
                 "Online Profiles",
                 "rp.spark.online-list-window",
-                new Rectangle(96, 22, 783, 654));
+                new Rectangle(96, 22, WindowBuilder.TabbedWindowContentWidth, 654));
         }
 
         private void CreateChatSplitterWindow()
