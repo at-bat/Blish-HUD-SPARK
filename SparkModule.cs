@@ -239,7 +239,7 @@ namespace rp.spark
         public override IView GetSettingsView()
         {
             EnsurePlayerStateLoad();
-            return new SparkSettingsView(_cornerIcon.ShowMenu);
+            return new SparkSettingsView(_cornerIcon.ShowMenu, _windows.OpenRpResources);
         }
 
         private void HandlePlayerStateUpdated(PlayerState state)

@@ -48,6 +48,7 @@ namespace rp.spark.UI.Views
         private Dropdown _sortDropdown;
         private ProfileFilterMenu _discoveryFilters;
         private ProfileScrollList _profileList;
+        private Label _heading;
         private Label _status;
 
         public OnlineProfilesView(
@@ -77,7 +78,11 @@ namespace rp.spark.UI.Views
             _isUnloaded = false;
             WatchTooltipSettings();
 
-            ProfileListViewUI.AddTitle(buildPanel, "Online Profiles", 300);
+            _heading = ProfileListViewUI.AddTitle(buildPanel, "Online", ProfileListViewUI.BodyWidth - 260);
+            UpdateHeading();
+            if (_settings != null)
+                _settings.RegionFilter.SettingChanged += OnRegionFilterChanged;
+
             var refreshButton = ProfileListViewUI.AddRefreshButton(buildPanel);
             SparkUiActions.BindClick(
                 refreshButton,
@@ -123,6 +128,31 @@ namespace rp.spark.UI.Views
             _watchBookmarks?.Invoke(HandleBookmarksChanged);
             StartRefresh();
             _ = RefreshAsync(true);
+        }
+
+        private void UpdateHeading()
+        {
+            var heading = "Online";
+            switch (_settings?.RegionFilter.Value)
+            {
+                case ProfileRegion.NA:
+                    heading += " (North America)";
+                    break;
+                case ProfileRegion.EU:
+                    heading += " (Europe)";
+                    break;
+            }
+
+            _heading.Text = heading;
+        }
+
+        private void OnRegionFilterChanged(object sender, ValueChangedEventArgs<ProfileRegion> e)
+        {
+            SparkUiThread.Queue(() =>
+            {
+                if (!_isUnloaded)
+                    UpdateHeading();
+            });
         }
 
         private static void BuildHeader(Container parent)
@@ -649,6 +679,9 @@ namespace rp.spark.UI.Views
         protected override void Unload()
         {
             _isUnloaded = true;
+            if (_settings != null)
+                _settings.RegionFilter.SettingChanged -= OnRegionFilterChanged;
+
             UnwatchTooltipSettings();
             _unwatchBookmarks?.Invoke(HandleBookmarksChanged);
             StopRefresh();

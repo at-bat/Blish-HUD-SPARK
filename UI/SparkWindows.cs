@@ -48,7 +48,7 @@ namespace rp.spark.UI
         private ProfileNotesView _profileNotesView;
         private StandardWindow _onlineListWindow;
         private SparkCompactWindow _nearbyWindow;
-        private StandardWindow _aboutWindow;
+        private TabbedWindow2 _aboutWindow;
         private StandardWindow _blocklistWindow;
         private StandardWindow _rollGroupWindow;
         private TabbedWindow2 _chatSplitterWindow;
@@ -201,16 +201,21 @@ namespace rp.spark.UI
 
         public void OpenAbout()
         {
-            if (_aboutWindow != null && _aboutWindow.Visible)
-            {
-                _aboutWindow.BringWindowToFront();
-                return;
-            }
+            OpenAboutTab(0);
+        }
 
+        public void OpenRpResources()
+        {
+            OpenAboutTab(1);
+        }
+
+        private void OpenAboutTab(int tabIndex)
+        {
             if (_aboutWindow == null)
-                CreateAboutWindow();
+                CreateAboutWindow(tabIndex);
 
-            _aboutWindow.Show(new SparkAboutView());
+            _aboutWindow.SelectedTab = _aboutWindow.Tabs.FromIndex(tabIndex);
+            _aboutWindow.Show();
         }
 
         public void OpenBlocklist()
@@ -600,12 +605,23 @@ namespace rp.spark.UI
             }
         }
 
-        private void CreateAboutWindow()
+        private void CreateAboutWindow(int tabIndex)
         {
-            _aboutWindow = _windowBuilder.MakeWindow(
-                "About",
-                "rp.spark.about-window",
-                new Rectangle(70, 22, 760, 654));
+            _aboutWindow = _windowBuilder.MakeTabbedWindow("About & RP Resources", "rp.spark.about-window");
+
+            var aboutTab = new Tab(_windowBuilder.IconFromAsset(CurrentInfoIcon), () => new SparkAboutView(), "About SPARK", 100);
+            var resourcesTab = new Tab(_windowBuilder.IconFromAsset(BookmarkIcon), () => new SparkResourcesView(), "RP Resources", 110);
+
+            if (tabIndex == 1)
+            {
+                _aboutWindow.Tabs.Add(resourcesTab);
+                _aboutWindow.Tabs.Add(aboutTab);
+            }
+            else
+            {
+                _aboutWindow.Tabs.Add(aboutTab);
+                _aboutWindow.Tabs.Add(resourcesTab);
+            }
         }
 
         private void CreateBlocklistWindow()

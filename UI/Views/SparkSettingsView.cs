@@ -16,10 +16,12 @@ namespace rp.spark.UI.Views
         private const int LeftPadding = 8;
 
         private readonly Action<Control> _showMenu;
+        private readonly Action _openRpResources;
 
-        public SparkSettingsView(Action<Control> showMenu)
+        public SparkSettingsView(Action<Control> showMenu, Action openRpResources)
         {
             _showMenu = showMenu;
+            _openRpResources = openRpResources;
         }
 
         protected override void Build(Container buildPanel)
@@ -52,6 +54,11 @@ namespace rp.spark.UI.Views
 
             documentationButton.BasicTooltipText = $"Opens a browser page for {SparkUrl}.";
             documentationButton.Click += (s, e) => OpenDocumentation();
+
+            var resourcesButton = SparkFormLayout.AddButton(actions, "RP Resources", 130, ControlHeight);
+
+            resourcesButton.BasicTooltipText = "Explore community resources and projects focused on roleplay in Guild Wars 2.";
+            resourcesButton.Click += (s, e) => _openRpResources?.Invoke();
         }
 
         private static void OpenDocumentation()

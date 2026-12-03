@@ -184,7 +184,7 @@ namespace rp.spark.UI
             AddMenuItem(menu, "Options", _openSettings);
             AddMenuItem(menu, "Manage Blocks", _openBlocklist);
             AddPrivacySubmenu(menu);
-            AddMenuItem(menu, "About", _openAbout);
+            AddMenuItem(menu, "About & RP Resources", _openAbout);
 
             RefreshMenuState();
 
@@ -200,6 +200,7 @@ namespace rp.spark.UI
             width = Math.Max(width, MenuItemWidth("Nearby Players"));
             width = Math.Max(width, MenuItemWidth("Saved Profiles"));
             width = Math.Max(width, MenuItemWidth("Manage Blocks"));
+            width = Math.Max(width, MenuItemWidth("About & RP Resources"));
 
             foreach (var label in ProfileLabels.RpStatusOptions)
                 width = Math.Max(width, MenuItemWidth($"Status: {label}"));

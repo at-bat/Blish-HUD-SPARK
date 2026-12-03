@@ -38,9 +38,9 @@ namespace rp.spark.UI.Views
         // 250ms felt too quick, 450ms might be okay for now
         private const int SearchDebounceMilliseconds = 450;
 
-        public static void AddTitle(Container parent, string text, int width)
+        public static Label AddTitle(Container parent, string text, int width)
         {
-            new Label
+            return new Label
             {
                 Text = text,
                 Font = GameService.Content.DefaultFont18,
