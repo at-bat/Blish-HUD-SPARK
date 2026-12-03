@@ -14,6 +14,20 @@ namespace rp.spark.Services
             return id.ToString("D");
         }
 
+        public static string GetKey(string accountId, string accountName)
+        {
+            if (!string.IsNullOrWhiteSpace(accountId))
+            {
+                var id = NormalizeId(accountId);
+                if (id.Length == 0)
+                    throw new InvalidOperationException("Account ID is invalid.");
+
+                return "id:" + id;
+            }
+
+            return accountName?.Trim().ToLowerInvariant() ?? string.Empty;
+        }
+
         public static bool Matches(string accountId, string accountName, string otherAccountId, string otherAccountName)
         {
             var firstId = NormalizeId(accountId);

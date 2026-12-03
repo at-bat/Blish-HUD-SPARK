@@ -90,6 +90,7 @@ namespace rp.spark
             _profileCache = new ProfileCache(this.DirectoriesManager, _profileValidator);
             _notes = new ProfileNotes(this.DirectoriesManager);
             _playerState = new PlayerStateService(this.Gw2ApiManager, _sparkSettings);
+            _playerState.StateUpdated += HandlePlayerStateUpdated;
             _presenceService = new PresenceService(
                 _profileRepository,
                 _playerState,
@@ -241,6 +242,12 @@ namespace rp.spark
             return new SparkSettingsView(_cornerIcon.ShowMenu);
         }
 
+        private void HandlePlayerStateUpdated(PlayerState state)
+        {
+            _profileRepository?.MigrateAccount(state);
+            _globalOocInfo?.MigrateAccount(state);
+        }
+
         private void GlobalOocInfoChanged(string accountName)
         {
             _sync?.InvalidateProfileUpload();
@@ -256,9 +263,7 @@ namespace rp.spark
                         accountName?.Trim(),
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    var activeProfile = _profileRepository?.LoadActiveForCharacter(
-                        state.AccountName,
-                        state.OfficialCharacterName);
+                    var activeProfile = _profileRepository?.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
                     if (activeProfile != null && (activeProfile.UseGlobalOutOfCharacterInfo || activeProfile.UseGlobalPlayerInformation))
                     {
@@ -556,9 +561,7 @@ namespace rp.spark
             if (state == null || !state.CanEditProfile)
                 return null;
 
-            var profiles = _profileRepository.ListForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var profiles = _profileRepository.ListForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             if (profiles.Count == 0)
             {
@@ -567,9 +570,7 @@ namespace rp.spark
                     "Click 'Open Profile Editor' and make your first profile to begin!");
             }
 
-            var activeProfile = _profileRepository.LoadActiveForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var activeProfile = _profileRepository.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             if (activeProfile == null)
             {
@@ -724,6 +725,9 @@ namespace rp.spark
 
         protected override void Unload()
         {
+            if (_playerState != null)
+                _playerState.StateUpdated -= HandlePlayerStateUpdated;
+
             this.Gw2ApiManager.SubtokenUpdated -= HandleSubtokenUpdated;
             GameService.Gw2Mumble.IsAvailableChanged -= HandleMumbleAvailableChanged;
             GameService.GameIntegration.Gw2Instance.IsInGameChanged -= HandleIsInGameChanged;

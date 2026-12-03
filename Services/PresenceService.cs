@@ -30,9 +30,7 @@ namespace rp.spark.Services
         public PlayerPresence GetCurrentPresence()
         {
             var state = _playerState.GetCached();
-            var activeProfile = _profileRepository.LoadActiveForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var activeProfile = _profileRepository.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             return BuildPresence(state, activeProfile);
         }
@@ -40,9 +38,7 @@ namespace rp.spark.Services
         public async Task<PlayerPresence> GetCurrentPresenceAsync(CancellationToken cancellationToken = default)
         {
             var state = await _playerState.GetCurrentAsync(cancellationToken);
-            var activeProfile = _profileRepository.LoadActiveForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var activeProfile = _profileRepository.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             return BuildPresence(state, activeProfile);
         }
@@ -53,7 +49,7 @@ namespace rp.spark.Services
 
             var accountName = TextUtil.FirstNonEmpty(state.AccountName, activeProfile?.AccountName);
             var officialCharacterName = TextUtil.FirstNonEmpty(state.OfficialCharacterName, activeProfile?.CharacterName);
-            var activeProfileId = _profileRepository.GetActiveProfileId(accountName, officialCharacterName);
+            var activeProfileId = _profileRepository.GetActiveProfileId(accountName, officialCharacterName, state.AccountId);
             var hasActiveProfile = activeProfile != null
                                 && !string.IsNullOrWhiteSpace(activeProfileId)
                                 && string.Equals(activeProfile.ProfileId, activeProfileId, StringComparison.OrdinalIgnoreCase);

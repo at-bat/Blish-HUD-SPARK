@@ -32,6 +32,7 @@ namespace rp.spark.Services
         private DateTime _accountFetchedAt = DateTime.MinValue;
         private DateTime _nextAccountLookup = DateTime.MinValue;
         private int _accountCacheVersion;
+        public event Action<PlayerState> StateUpdated;
 
         public PlayerStateService(Gw2ApiManager gw2ApiManager, SparkSettings settings)
         {
@@ -63,6 +64,7 @@ namespace rp.spark.Services
             if (!SetLastState(state, cacheVersion))
                 return GetCached();
 
+            StateUpdated?.Invoke(CloneState(state));
             return state;
         }
 

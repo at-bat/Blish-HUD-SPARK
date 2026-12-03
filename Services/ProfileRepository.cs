@@ -1,5 +1,6 @@
 ﻿using Blish_HUD.Modules.Managers;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Blish_HUD;
 using rp.spark.Models;
 using System;
@@ -27,7 +28,9 @@ namespace rp.spark.Services
         private readonly ProfileValidator _validator;
         private readonly object _cacheLock = new object();
         private Dictionary<string, CharacterProfile> _profilesByIdCache;
+        private readonly Dictionary<string, string> _profilePathsById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _activeProfilesCache;
+        private readonly HashSet<string> _migratedAccounts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public event Action<CharacterProfile> ProfileSaved;
         public event Action<string, string, string> ActiveProfileChanged;
@@ -55,7 +58,7 @@ namespace rp.spark.Services
             }
         }
 
-        public IReadOnlyList<CharacterProfile> ListForCharacter(string accountName, string officialCharacterName)
+        public IReadOnlyList<CharacterProfile> ListForCharacter(string accountName, string officialCharacterName, string accountId = "")
         {
             if (string.IsNullOrWhiteSpace(officialCharacterName))
                 return new List<CharacterProfile>();
@@ -64,13 +67,13 @@ namespace rp.spark.Services
             var normalizedAccountName = accountName?.Trim() ?? string.Empty;
 
             return LoadAll()
-                .Where(profile => IsSameCharacter(profile, normalizedAccountName, normalizedCharacterName))
+                .Where(profile => IsSameCharacter(profile, normalizedAccountName, normalizedCharacterName, accountId))
                 .OrderBy(profile => profile.ProfileName)
                 .ThenByDescending(profile => profile.UpdatedAt)
                 .ToList();
         }
 
-        public IReadOnlyList<ProfileImportGroup> ListImports(string accountName, string currentCharacterName)
+        public IReadOnlyList<ProfileImportGroup> ListImports(string accountName, string currentCharacterName, string accountId = "")
         {
             if (string.IsNullOrWhiteSpace(accountName) || string.IsNullOrWhiteSpace(currentCharacterName))
                 return new List<ProfileImportGroup>();
@@ -79,7 +82,7 @@ namespace rp.spark.Services
             var cleanCharacter = currentCharacterName.Trim();
 
             return LoadAll()
-                .Where(profile => CanImport(profile, cleanAccount, cleanCharacter))
+                .Where(profile => CanImport(profile, cleanAccount, cleanCharacter, accountId))
                 .GroupBy(profile => profile.CharacterName.Trim(), StringComparer.OrdinalIgnoreCase)
                 .Select(group => new ProfileImportGroup
                 {
@@ -121,78 +124,83 @@ namespace rp.spark.Services
                 .FirstOrDefault();
         }
 
-        public CharacterProfile LoadActiveForCharacter(string accountName, string officialCharacterName)
+        public CharacterProfile LoadActiveForCharacter(string accountName, string officialCharacterName, string accountId = "")
         {
-            var activeProfileId = GetActiveProfileId(accountName, officialCharacterName);
-
-            if (string.IsNullOrWhiteSpace(activeProfileId))
+            var profileId = GetActiveProfileId(accountName, officialCharacterName, accountId);
+            if (string.IsNullOrWhiteSpace(profileId))
                 return null;
 
-            var profile = Load(activeProfileId);
-
-            return IsSameCharacter(profile, accountName, officialCharacterName)
-                ? profile
-                : null;
+            return Load(profileId);
         }
 
         // Store profiles by account+character whenever possible.
         // Character only is a fallback for moments where account API data isn't loaded or unavailable.
-        public string GetActiveProfileId(string accountName, string officialCharacterName)
+        public string GetActiveProfileId(string accountName, string officialCharacterName, string accountId = "")
         {
             if (string.IsNullOrWhiteSpace(officialCharacterName))
                 return string.Empty;
 
             var activeProfiles = LoadActiveProfiles();
-            var exactKey = GetActiveProfileKey(accountName, officialCharacterName);
-            var characterOnlyKey = CharacterKey(officialCharacterName);
+            var keys = new[]
+            {
+                GetActiveProfileKey(accountName, officialCharacterName, accountId),
+                GetActiveProfileKey(accountName, officialCharacterName),
+                CharacterKey(officialCharacterName)
+            };
 
-            if (!string.IsNullOrWhiteSpace(accountName) && activeProfiles.TryGetValue(exactKey, out var exactProfileId))
-                return exactProfileId;
+            foreach (var key in keys.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (activeProfiles.TryGetValue(key, out var profileId)
+                    && IsSameCharacter(Load(profileId), accountName, officialCharacterName, accountId))
+                    return profileId;
+            }
 
-            return activeProfiles.TryGetValue(characterOnlyKey, out var fallbackProfileId)
-                ? fallbackProfileId
-                : string.Empty;
+            return string.Empty;
         }
 
-        public void SetActiveProfile(string accountName, string officialCharacterName, string profileId)
+        public void SetActiveProfile(string accountName, string officialCharacterName, string profileId, string accountId = "")
         {
             if (string.IsNullOrWhiteSpace(officialCharacterName))
                 throw new InvalidOperationException("Cannot set an active profile without a character name.");
 
             var profile = Load(profileId);
+            if (!IsSameCharacter(profile, accountName, officialCharacterName, accountId))
+                throw new InvalidOperationException("Cannot set an active profile for a different character or account.");
 
-            if (!IsSameCharacter(profile, accountName, officialCharacterName))
-                throw new InvalidOperationException("Cannot set an active profile for a different character.");
-
+            var ownerId = TextUtil.FirstNonEmpty(accountId, profile.AccountId);
             UpdateActive(activeProfiles =>
             {
+                activeProfiles[GetActiveProfileKey(accountName, officialCharacterName, ownerId)] = profileId;
                 activeProfiles[CharacterKey(officialCharacterName)] = profileId;
-
                 if (!string.IsNullOrWhiteSpace(accountName))
                     activeProfiles[GetActiveProfileKey(accountName, officialCharacterName)] = profileId;
-
                 return true;
             });
 
             ActiveProfileChanged?.Invoke(accountName, officialCharacterName, profileId);
         }
 
-        public void ClearActiveProfile(string accountName, string officialCharacterName)
+        public void ClearActiveProfile(string accountName, string officialCharacterName, string accountId = "")
         {
             if (string.IsNullOrWhiteSpace(officialCharacterName))
                 return;
 
             var removed = UpdateActive(activeProfiles =>
             {
-                var didRemove = activeProfiles.Remove(GetActiveProfileKey(accountName, officialCharacterName));
-                didRemove = activeProfiles.Remove(CharacterKey(officialCharacterName)) || didRemove;
-                return didRemove;
+                if (string.IsNullOrWhiteSpace(accountId) && string.IsNullOrWhiteSpace(accountName))
+                    return activeProfiles.Remove(CharacterKey(officialCharacterName));
+
+                var keys = activeProfiles
+                    .Where(entry => IsSameCharacter(Load(entry.Value), accountName, officialCharacterName, accountId))
+                    .Select(entry => entry.Key).ToList();
+
+                foreach (var key in keys)
+                    activeProfiles.Remove(key);
+                return keys.Count > 0;
             });
 
-            if (!removed)
-                return;
-
-            ActiveProfileChanged?.Invoke(accountName, officialCharacterName, string.Empty);
+            if (removed)
+                ActiveProfileChanged?.Invoke(accountName, officialCharacterName, string.Empty);
         }
 
         public CharacterProfile Duplicate(CharacterProfile sourceProfile, string profileName)
@@ -225,7 +233,7 @@ namespace rp.spark.Services
                 || !targetState.IsCharacterApiVerified)
                 throw new InvalidOperationException("Cannot import profiles until SPARK syncs your current character.");
 
-            if (!CanImport(sourceProfile, targetState.AccountName, targetState.OfficialCharacterName))
+            if (!CanImport(sourceProfile, targetState.AccountName, targetState.OfficialCharacterName, targetState.AccountId))
                 throw new InvalidOperationException("This profile cannot be imported for the current account.");
 
             var imported = CloneProfile(sourceProfile);
@@ -245,39 +253,52 @@ namespace rp.spark.Services
                 return;
 
             var normalizedProfileId = profileId.Trim();
-            var profile = Load(normalizedProfileId);
-
-            try
-            {
-                var path = GetProfilePath(normalizedProfileId);
-
-                if (!string.IsNullOrWhiteSpace(path))
-                    File.Delete(path);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                BlishWarnings.FileSaveBlocked(ex, profileId, "delete a SPARK profile");
-                Logger.Warn("Failed to delete a SPARK profile ({errorType}).", ex.GetType().Name);
-                throw new InvalidOperationException("Could not delete the profile file. Check file permissions and try again.");
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn("Failed to delete a SPARK profile ({errorType}).", ex.GetType().Name);
-                throw new InvalidOperationException("Could not delete the profile file. Check file permissions and try again.");
-            }
+            CharacterProfile profile;
+            bool removed;
+            bool wasActive;
 
             lock (_cacheLock)
             {
-                _profilesByIdCache?.Remove(normalizedProfileId);
+                profile = Load(normalizedProfileId);
+                wasActive = profile != null && string.Equals(
+                    GetActiveProfileId(profile.AccountName, profile.CharacterName, profile.AccountId),
+                    normalizedProfileId, StringComparison.OrdinalIgnoreCase);
+
+                try
+                {
+                    var path = GetProfilePath(normalizedProfileId);
+                    if (!string.IsNullOrWhiteSpace(path))
+                        File.Delete(path);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    BlishWarnings.FileSaveBlocked(ex, profileId, "delete a SPARK profile");
+                    Logger.Warn("Failed to delete a SPARK profile ({errorType}).", ex.GetType().Name);
+                    throw new InvalidOperationException("Could not delete the profile file. Check file permissions and try again.");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("Failed to delete a SPARK profile ({errorType}).", ex.GetType().Name);
+                    throw new InvalidOperationException("Could not delete the profile file. Check file permissions and try again.");
+                }
+
+                _profilesByIdCache.Remove(normalizedProfileId);
+                _profilePathsById.Remove(normalizedProfileId);
+                removed = UpdateActive(activeProfiles =>
+                {
+                    var keys = activeProfiles.Where(entry =>
+                        string.Equals(entry.Value, normalizedProfileId, StringComparison.OrdinalIgnoreCase)
+                        || (wasActive && IsSameCharacter(Load(entry.Value), profile.AccountName, profile.CharacterName, profile.AccountId)))
+                        .Select(entry => entry.Key).ToList();
+
+                    foreach (var key in keys)
+                        activeProfiles.Remove(key);
+                    return keys.Count > 0;
+                });
             }
 
-            if (profile == null)
-                return;
-
-            var activeProfileId = GetActiveProfileId(profile.AccountName, profile.CharacterName);
-
-            if (string.Equals(activeProfileId, profile.ProfileId, StringComparison.OrdinalIgnoreCase))
-                ClearActiveProfile(profile.AccountName, profile.CharacterName);
+            if (wasActive && removed && profile != null)
+                ActiveProfileChanged?.Invoke(profile.AccountName, profile.CharacterName, string.Empty);
         }
 
 
@@ -286,36 +307,130 @@ namespace rp.spark.Services
             if (profile == null)
                 throw new InvalidOperationException("Cannot save a missing profile.");
 
-            profile.ProfileId = string.IsNullOrWhiteSpace(profile.ProfileId)
-                ? Guid.NewGuid().ToString()
-                : profile.ProfileId.Trim();
-
-            profile.ProfileName = ProfileName(profile);
-
-            profile.DiscoveryTags = ProfileDiscoveryMapper.Normalize(profile.DiscoveryTags);
-
-            if (profile.CreatedAt == default)
-                profile.CreatedAt = DateTime.UtcNow;
-
-            profile.UpdatedAt = DateTime.UtcNow;
-
-            var validation = _validator.Validate(profile);
-
-            if (!validation.IsValid)
-                throw new InvalidOperationException(string.Join(Environment.NewLine, validation.Errors));
-
-            var profilePath = GetProfilePath(profile.ProfileId);
-
-            if (!FileStore.TryWrite(profilePath, profile, Logger, "SPARK profile"))
-                throw new InvalidOperationException("Could not save the profile file. Check file permissions and try again.");
-
             lock (_cacheLock)
             {
-                if (_profilesByIdCache != null)
-                    _profilesByIdCache[profile.ProfileId.Trim()] = CloneProfile(profile);
+                if (string.IsNullOrWhiteSpace(profile.ProfileId))
+                    profile.ProfileId = Guid.NewGuid().ToString();
+                else
+                    profile.ProfileId = profile.ProfileId.Trim();
+
+                var existing = Load(profile.ProfileId);
+                if (!string.IsNullOrWhiteSpace(existing?.AccountId))
+                {
+                    if (!AccountIdentity.Matches(existing.AccountId, existing.AccountName, profile.AccountId, profile.AccountName))
+                        throw new InvalidOperationException("Cannot change a profile to a different account.");
+
+                    if (string.IsNullOrWhiteSpace(profile.AccountId))
+                        profile.AccountId = existing.AccountId;
+                }
+
+                if (!string.IsNullOrWhiteSpace(profile.AccountId))
+                {
+                    var accountId = AccountIdentity.NormalizeId(profile.AccountId);
+                    if (accountId.Length == 0)
+                        throw new InvalidOperationException("Account ID is invalid.");
+                    profile.AccountId = accountId;
+                }
+
+                profile.ProfileName = ProfileName(profile);
+                profile.DiscoveryTags = ProfileDiscoveryMapper.Normalize(profile.DiscoveryTags);
+                if (profile.CreatedAt == default)
+                    profile.CreatedAt = DateTime.UtcNow;
+                profile.UpdatedAt = DateTime.UtcNow;
+
+                var validation = _validator.Validate(profile);
+                if (!validation.IsValid)
+                    throw new InvalidOperationException(string.Join(Environment.NewLine, validation.Errors));
+
+                var profilePath = GetProfilePath(profile.ProfileId);
+                if (!FileStore.TryWrite(profilePath, profile, Logger, "SPARK profile"))
+                    throw new InvalidOperationException("Could not save the profile file. Check file permissions and try again.");
+
+                _profilesByIdCache[profile.ProfileId] = CloneProfile(profile);
+                _profilePathsById[profile.ProfileId] = profilePath;
             }
 
             ProfileSaved?.Invoke(profile);
+        }
+
+        public void MigrateAccount(PlayerState state)
+        {
+            var accountId = AccountIdentity.NormalizeId(state?.AccountId);
+            if (state == null || !state.IsCharacterApiVerified || accountId.Length == 0 || string.IsNullOrWhiteSpace(state.AccountName))
+                return;
+
+            var migrationKey = AccountIdentity.GetKey(accountId, state.AccountName) + "|" + NormalizeKey(state.AccountName);
+            try
+            {
+                lock (_cacheLock)
+                {
+                    if (_migratedAccounts.Contains(migrationKey))
+                        return;
+
+                    var failed = false;
+                    var accountProfiles = new List<CharacterProfile>();
+                    foreach (var path in FileStore.GetFiles(_profilesDirectory, Logger, "SPARK profile"))
+                    {
+                        try
+                        {
+                            JObject json;
+                            using (var reader = new JsonTextReader(new StringReader(File.ReadAllText(path))) { DateParseHandling = DateParseHandling.None })
+                                json = JObject.Load(reader);
+
+                            var profile = json.ToObject<CharacterProfile>();
+                            if (profile == null || string.IsNullOrWhiteSpace(profile.ProfileId)
+                                || !AccountIdentity.Matches(profile.AccountId, profile.AccountName, accountId, state.AccountName))
+                                continue;
+
+                            accountProfiles.Add(profile);
+                            if (string.IsNullOrWhiteSpace(profile.AccountId))
+                            {
+                                var property = json.Property("AccountId", StringComparison.OrdinalIgnoreCase);
+                                if (property == null)
+                                    json["AccountId"] = accountId;
+                                else
+                                    property.Value = accountId;
+
+                                if (!FileStore.TryWrite(path, json, Logger, "SPARK account migration"))
+                                    throw new IOException("Could not write the migrated profile.");
+
+                                _profilesByIdCache = null;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failed = true;
+                            Logger.Warn("Could not link a local SPARK profile ({errorType}).", ex.GetType().Name);
+                        }
+                    }
+
+                    UpdateActive(activeProfiles =>
+                    {
+                        var changed = false;
+                        foreach (var profile in accountProfiles)
+                        {
+                            var key = GetActiveProfileKey(state.AccountName, profile.CharacterName, accountId);
+                            if (activeProfiles.ContainsKey(key))
+                                continue;
+
+                            if (activeProfiles.TryGetValue(GetActiveProfileKey(profile.AccountName, profile.CharacterName), out var profileId)
+                                || activeProfiles.TryGetValue(CharacterKey(profile.CharacterName), out profileId))
+                            {
+                                activeProfiles[key] = profileId;
+                                changed = true;
+                            }
+                        }
+                        return changed;
+                    });
+
+                    if (!failed)
+                        _migratedAccounts.Add(migrationKey);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not finish linking SPARK account data ({errorType}).", ex.GetType().Name);
+            }
         }
 
         private CharacterProfile LoadFromFile(string path)
@@ -338,7 +453,16 @@ namespace rp.spark.Services
 
         private string GetProfilePath(string profileId)
         {
-            return FileStore.GetSafePath(_profilesDirectory, profileId?.Trim());
+            if (string.IsNullOrWhiteSpace(profileId))
+                return null;
+
+            lock (_cacheLock)
+            {
+                if (_profilePathsById.TryGetValue(profileId.Trim(), out var path))
+                    return path;
+            }
+
+            return FileStore.GetSafePath(_profilesDirectory, profileId.Trim());
         }
 
         private Dictionary<string, CharacterProfile> GetProfileCacheLocked()
@@ -352,15 +476,17 @@ namespace rp.spark.Services
         private Dictionary<string, CharacterProfile> ReadProfiles()
         {
             var cache = new Dictionary<string, CharacterProfile>(StringComparer.OrdinalIgnoreCase);
+            _profilePathsById.Clear();
 
-            foreach (var profile in FileStore.GetFiles(_profilesDirectory, Logger, "SPARK profile")
-                         .Select(LoadFromFile)
-                         .Where(profile => profile != null))
+            foreach (var path in FileStore.GetFiles(_profilesDirectory, Logger, "SPARK profile"))
             {
-                if (string.IsNullOrWhiteSpace(profile.ProfileId))
+                var profile = LoadFromFile(path);
+                if (profile == null || string.IsNullOrWhiteSpace(profile.ProfileId))
                     continue;
 
-                cache[profile.ProfileId.Trim()] = profile;
+                var profileId = profile.ProfileId.Trim();
+                cache[profileId] = profile;
+                _profilePathsById[profileId] = path;
             }
 
             return cache;
@@ -436,48 +562,35 @@ namespace rp.spark.Services
         }
 
         // Match by account but use character-specific matching for local profiles if we don't know the account name at the time for some reason
-        private static bool IsSameCharacter(CharacterProfile profile, string accountName, string officialCharacterName)
+        private static bool IsSameCharacter(CharacterProfile profile, string accountName, string officialCharacterName, string accountId = "")
         {
-            if (profile == null || string.IsNullOrWhiteSpace(officialCharacterName))
+            if (profile == null || string.IsNullOrWhiteSpace(officialCharacterName)
+                || !string.Equals(profile.CharacterName?.Trim(), officialCharacterName.Trim(), StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if (!string.Equals(
-                    profile.CharacterName?.Trim(),
-                    officialCharacterName.Trim(),
-                    StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (string.IsNullOrWhiteSpace(accountName) || string.IsNullOrWhiteSpace(profile.AccountName))
+            if (string.IsNullOrWhiteSpace(accountId) && string.IsNullOrWhiteSpace(accountName))
+                return true;
+            if (string.IsNullOrWhiteSpace(profile.AccountId) && string.IsNullOrWhiteSpace(profile.AccountName))
                 return true;
 
-            return string.Equals(
-                profile.AccountName.Trim(),
-                accountName.Trim(),
-                StringComparison.OrdinalIgnoreCase);
+            return AccountIdentity.Matches(profile.AccountId, profile.AccountName, accountId, accountName);
         }
 
-        private static bool CanImport(CharacterProfile profile, string accountName, string currentCharacterName)
+        private static bool CanImport(CharacterProfile profile, string accountName, string currentCharacterName, string accountId = "")
         {
-            if (profile == null
-                || string.IsNullOrWhiteSpace(profile.ProfileId)
-                || string.IsNullOrWhiteSpace(profile.CharacterName)
-                || string.IsNullOrWhiteSpace(profile.AccountName)
-                || string.IsNullOrWhiteSpace(accountName)
-                || string.IsNullOrWhiteSpace(currentCharacterName))
+            if (profile == null || string.IsNullOrWhiteSpace(profile.ProfileId)
+                || string.IsNullOrWhiteSpace(profile.CharacterName) || string.IsNullOrWhiteSpace(currentCharacterName))
                 return false;
 
-            if (string.Equals(profile.CharacterName.Trim(), currentCharacterName.Trim(), StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (!string.Equals(profile.AccountName.Trim(), accountName.Trim(), StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            return profile.IsCharacterVerified;
+            return profile.IsCharacterVerified
+                && !string.Equals(profile.CharacterName.Trim(), currentCharacterName.Trim(), StringComparison.OrdinalIgnoreCase)
+                && AccountIdentity.Matches(profile.AccountId, profile.AccountName, accountId, accountName);
         }
 
         private static void ApplyImportTarget(CharacterProfile profile, PlayerState targetState)
         {
             profile.CharacterName = targetState.OfficialCharacterName.Trim();
+            profile.AccountId = AccountIdentity.NormalizeId(targetState.AccountId);
             profile.AccountName = targetState.AccountName.Trim();
             profile.Race = targetState.Race?.Trim() ?? string.Empty;
             profile.Profession = targetState.Profession?.Trim() ?? string.Empty;
@@ -507,7 +620,7 @@ namespace rp.spark.Services
             var candidate = baseName;
             var suffix = 2;
 
-            var existingNames = ListForCharacter(targetState.AccountName, targetState.OfficialCharacterName)
+            var existingNames = ListForCharacter(targetState.AccountName, targetState.OfficialCharacterName, targetState.AccountId)
                 .Select(ProfileName)
                 .ToList();
 
@@ -533,12 +646,13 @@ namespace rp.spark.Services
             return name.Substring(0, maxLength).TrimEnd();
         }
 
-        private static string GetActiveProfileKey(string accountName, string officialCharacterName)
+        private static string GetActiveProfileKey(string accountName, string officialCharacterName, string accountId = "")
         {
-            if (string.IsNullOrWhiteSpace(accountName))
+            var accountKey = AccountIdentity.GetKey(accountId, accountName);
+            if (accountKey.Length == 0)
                 return CharacterKey(officialCharacterName);
 
-            return $"{NormalizeKey(accountName)}|{NormalizeKey(officialCharacterName)}";
+            return accountKey + "|" + NormalizeKey(officialCharacterName);
         }
 
         private static string CharacterKey(string officialCharacterName)

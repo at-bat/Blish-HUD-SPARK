@@ -88,7 +88,7 @@ namespace rp.spark.Models
 
         public string Key()
         {
-            return $"{AccountName?.Trim() ?? string.Empty}|{OfficialCharacterName?.Trim() ?? string.Empty}";
+            return $"{Services.AccountIdentity.GetKey(AccountId, AccountName)}|{OfficialCharacterName?.Trim() ?? string.Empty}";
         }
     }
 }
