@@ -433,6 +433,7 @@ namespace rp.spark
             try
             {
                 _tokens?.Clear();
+                _playerState?.ClearAccountCache();
                 _profileActions?.SyncBlocks();
                 ReloadPlayerState();
                 var stateTask = _initialStateTask;

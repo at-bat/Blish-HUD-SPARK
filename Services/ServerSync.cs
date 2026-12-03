@@ -157,6 +157,7 @@ namespace rp.spark.Services
 
             var verificationToken = await GetVerificationTokenAsync(cancellationToken);
             var result = await _apiClient.DownloadProfileResultAsync(
+                presence.AccountId,
                 presence.AccountName,
                 presence.OfficialCharacterName,
                 presence.ActiveProfileId,
@@ -480,7 +481,8 @@ namespace rp.spark.Services
             if (previous == null || current == null)
                 return true;
 
-            return !SameTrimmed(previous.AccountName, current.AccountName)
+            return !SameTrimmed(previous.AccountId, current.AccountId)
+                || !SameTrimmed(previous.AccountName, current.AccountName)
                 || !SameTrimmed(previous.OfficialCharacterName, current.OfficialCharacterName)
                 || !SameTrimmed(previous.DisplayCharacterName, current.DisplayCharacterName)
                 || !SameTrimmed(previous.Race, current.Race)

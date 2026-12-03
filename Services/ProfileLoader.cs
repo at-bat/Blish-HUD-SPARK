@@ -389,6 +389,7 @@ namespace rp.spark.Services
             return new CharacterProfile
             {
                 ProfileName = "No Active Profile",
+                AccountId = state?.AccountId?.Trim() ?? string.Empty,
                 AccountName = state?.AccountName?.Trim() ?? string.Empty,
                 CharacterName = state?.OfficialCharacterName?.Trim() ?? string.Empty,
                 Race = state?.Race?.Trim() ?? string.Empty,

@@ -65,6 +65,7 @@ namespace rp.spark.Services
 
             var snapshot = new PlayerPresence
             {
+                AccountId = state.AccountId?.Trim() ?? string.Empty,
                 AccountName = accountName,
                 OfficialCharacterName = officialCharacterName,
                 DisplayCharacterName = activeProfile?.DisplayName?.Trim() ?? string.Empty,

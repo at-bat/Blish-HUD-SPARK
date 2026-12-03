@@ -215,6 +215,8 @@ namespace rp.spark.Models
 
         public bool IsMature { get; set; }
 
+        public string AccountId { get; set; } = string.Empty;
+
         public string AccountName { get; set; } = string.Empty;
 
         public string CharacterName { get; set; } = string.Empty;

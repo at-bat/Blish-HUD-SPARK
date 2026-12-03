@@ -31,6 +31,9 @@ namespace rp.spark.Services
             if (profile.CharacterName?.Length > ProfileLimits.MaxOfficialCharacterNameLength)
                 result.AddError("Character name is too long.");
 
+            if (!string.IsNullOrWhiteSpace(profile.AccountId) && AccountIdentity.NormalizeId(profile.AccountId).Length == 0)
+                result.AddError("Account ID is invalid.");
+
             if (profile.AccountName?.Length > ProfileLimits.MaxAccountNameLength)
                 result.AddError("Account name is too long.");
 
