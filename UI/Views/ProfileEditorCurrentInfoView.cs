@@ -8,7 +8,7 @@ namespace rp.spark.UI.Views
 {
     public class ProfileEditorCurrentInfoView : View
     {
-        private const int TextBoxWidth = 760;
+        private const int TextBoxWidth = WindowBuilder.FormContentWidth;
         private const int FormHeight = 500;
         private const int SaveY = 515;
         private const int StatusY = 520;
@@ -77,7 +77,7 @@ namespace rp.spark.UI.Views
 
             SparkFormLayout.AddSpacer(
                 outOfCharacterHeader,
-                195,
+                TextBoxWidth - 565,
                 25);
 
             _useGlobalOutOfCharacterInfo = SparkFormLayout.AddCheckbox(

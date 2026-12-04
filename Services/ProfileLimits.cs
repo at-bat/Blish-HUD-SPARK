@@ -20,6 +20,12 @@ namespace rp.spark.Services
         public const int MaxRaceLength = 16;
         public const int MaxCustomRaceLength = 16;
         public const int MaxProfessionLength = 40;
+        public const int MaxProfileDetailLength = 80;
+        public const int MaxCustomFields = 10;
+        public const int MaxCustomFieldNameLength = 30;
+        public const int MaxCustomFieldValueLength = 80;
+        public const int MaxPlayerAvailabilityLength = 160;
+        public const int MaxWebsiteLength = 500;
 
         // Roll limits
         public const int MaxRollGroupMembers = 50;

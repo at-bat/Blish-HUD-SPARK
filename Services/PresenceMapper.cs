@@ -17,6 +17,7 @@ namespace rp.spark.Services
                 ProfileId = presence.ActiveProfileId,
                 IsMature = presence.IsMature,
                 Experience = presence.Experience,
+                AccountId = Clean(presence.AccountId),
                 AccountName = Clean(presence.AccountName),
                 CharacterName = Clean(presence.OfficialCharacterName),
                 DisplayName = Clean(presence.DisplayCharacterName),
@@ -36,6 +37,9 @@ namespace rp.spark.Services
         {
             if (target == null || source == null)
                 return;
+
+            if (string.IsNullOrWhiteSpace(target.AccountId))
+                target.AccountId = Clean(source.AccountId);
 
             if (string.IsNullOrWhiteSpace(target.AccountName))
                 target.AccountName = Clean(source.AccountName);
@@ -77,6 +81,9 @@ namespace rp.spark.Services
             presence.IsMature = presence.IsMature || profile.IsMature;
 
             presence.Experience = profile.Experience;
+
+            if (string.IsNullOrWhiteSpace(presence.AccountId))
+                presence.AccountId = Clean(profile.AccountId);
 
             if (string.IsNullOrWhiteSpace(presence.AccountName))
                 presence.AccountName = Clean(profile.AccountName);
@@ -120,6 +127,9 @@ namespace rp.spark.Services
                 profile.ProfileId = presence.ActiveProfileId.Trim();
 
             profile.IsMature = profile.IsMature || presence.IsMature;
+
+            if (string.IsNullOrWhiteSpace(profile.AccountId))
+                profile.AccountId = Clean(presence.AccountId);
 
             if (string.IsNullOrWhiteSpace(profile.AccountName))
                 profile.AccountName = Clean(presence.AccountName);
@@ -190,6 +200,7 @@ namespace rp.spark.Services
 
             return new PlayerPresence
             {
+                AccountId = Clean(presence.AccountId),
                 AccountName = Clean(presence.AccountName),
                 OfficialCharacterName = Clean(presence.OfficialCharacterName),
                 DisplayCharacterName = Clean(presence.DisplayCharacterName),

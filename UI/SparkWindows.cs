@@ -17,6 +17,7 @@ namespace rp.spark.UI
         private const int RecentlySeenIcon = 156680;
         private const int BookmarkIcon = 156722;
         private const int ChatSplitterIcon = 2338896;
+        private const int ProfileDetailsIcon = 156720;
 
         private static readonly Point NearbyWindowSize = new Point(640, 350);
         private static readonly Point NearbyWindowDefaultLocation = new Point(40, 240);
@@ -43,10 +44,11 @@ namespace rp.spark.UI
         private TabbedWindow2 _savedProfilesWindow;
         private TabbedWindow2 _profileViewerWindow;
         private ProfileViewerView _profileViewerView;
+        private ProfileDetailsViewerView _profileDetailsViewerView;
         private ProfileNotesView _profileNotesView;
         private StandardWindow _onlineListWindow;
         private SparkCompactWindow _nearbyWindow;
-        private StandardWindow _aboutWindow;
+        private TabbedWindow2 _aboutWindow;
         private StandardWindow _blocklistWindow;
         private StandardWindow _rollGroupWindow;
         private TabbedWindow2 _chatSplitterWindow;
@@ -199,16 +201,21 @@ namespace rp.spark.UI
 
         public void OpenAbout()
         {
-            if (_aboutWindow != null && _aboutWindow.Visible)
-            {
-                _aboutWindow.BringWindowToFront();
-                return;
-            }
+            OpenAboutTab(0);
+        }
 
+        public void OpenRpResources()
+        {
+            OpenAboutTab(1);
+        }
+
+        private void OpenAboutTab(int tabIndex)
+        {
             if (_aboutWindow == null)
-                CreateAboutWindow();
+                CreateAboutWindow(tabIndex);
 
-            _aboutWindow.Show(new SparkAboutView());
+            _aboutWindow.SelectedTab = _aboutWindow.Tabs.FromIndex(tabIndex);
+            _aboutWindow.Show();
         }
 
         public void OpenBlocklist()
@@ -310,6 +317,7 @@ namespace rp.spark.UI
             _profileActions.SaveToRecent(profile, presence);
 
             _profileViewerView?.SetProfile(profile, presence);
+            _profileDetailsViewerView?.SetProfile(profile);
             _profileNotesView?.SetProfile(profile, presence);
             _profileViewerWindow.Show();
         }
@@ -350,6 +358,12 @@ namespace rp.spark.UI
                 110));
 
             _profileWindow.Tabs.Add(new Tab(
+                _windowBuilder.IconFromAsset(ProfileDetailsIcon),
+                () => new ProfileDetailsEditorView(_profileEditorSession),
+                "Details",
+                115));
+
+            _profileWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfilePrefsIcon),
                 () => new ProfileEditorPreferencesView(_profileEditorSession),
                 "Preferences",
@@ -385,6 +399,16 @@ namespace rp.spark.UI
                 100));
 
             _profileViewerWindow.Tabs.Add(new Tab(
+                _windowBuilder.IconFromAsset(ProfileDetailsIcon),
+                () =>
+                {
+                    _profileDetailsViewerView = new ProfileDetailsViewerView(_viewedProfile);
+                    return _profileDetailsViewerView;
+                },
+                "Details",
+                110));
+
+            _profileViewerWindow.Tabs.Add(new Tab(
                 _windowBuilder.IconFromAsset(ProfileSelectionIcon),
                 () =>
                 {
@@ -396,7 +420,7 @@ namespace rp.spark.UI
                     return _profileNotesView;
                 },
                 "Notes",
-                110));
+                120));
         }
 
         private void CreateOnlineListWindow()
@@ -404,7 +428,7 @@ namespace rp.spark.UI
             _onlineListWindow = _windowBuilder.MakeWindow(
                 "Online Profiles",
                 "rp.spark.online-list-window",
-                new Rectangle(96, 22, 783, 654));
+                new Rectangle(96, 22, WindowBuilder.TabbedWindowContentWidth, 654));
         }
 
         private void CreateChatSplitterWindow()
@@ -581,12 +605,23 @@ namespace rp.spark.UI
             }
         }
 
-        private void CreateAboutWindow()
+        private void CreateAboutWindow(int tabIndex)
         {
-            _aboutWindow = _windowBuilder.MakeWindow(
-                "About",
-                "rp.spark.about-window",
-                new Rectangle(70, 22, 760, 654));
+            _aboutWindow = _windowBuilder.MakeTabbedWindow("About & RP Resources", "rp.spark.about-window");
+
+            var aboutTab = new Tab(_windowBuilder.IconFromAsset(CurrentInfoIcon), () => new SparkAboutView(), "About SPARK", 100);
+            var resourcesTab = new Tab(_windowBuilder.IconFromAsset(BookmarkIcon), () => new SparkResourcesView(), "RP Resources", 110);
+
+            if (tabIndex == 1)
+            {
+                _aboutWindow.Tabs.Add(resourcesTab);
+                _aboutWindow.Tabs.Add(aboutTab);
+            }
+            else
+            {
+                _aboutWindow.Tabs.Add(aboutTab);
+                _aboutWindow.Tabs.Add(resourcesTab);
+            }
         }
 
         private void CreateBlocklistWindow()
@@ -671,6 +706,7 @@ namespace rp.spark.UI
             _windowBuilder.DisposeWindow(_profileViewerWindow);
             _profileViewerWindow = null;
             _profileViewerView = null;
+            _profileDetailsViewerView = null;
             _profileNotesView = null;
             _viewedProfile = null;
             _viewedPresence = null;
@@ -690,6 +726,7 @@ namespace rp.spark.UI
             _windowBuilder.DisposeWindow(_profileViewerWindow);
             _profileViewerWindow = null;
             _profileViewerView = null;
+            _profileDetailsViewerView = null;
             _profileNotesView = null;
 
             _windowBuilder.DisposeWindow(_onlineListWindow);

@@ -6,6 +6,8 @@ namespace rp.spark.Models.Api
 {
     public class ProfileOwner
     {
+        public string AccountId { get; set; } = string.Empty;
+
         public string AccountName { get; set; } = string.Empty;
 
         public string OfficialCharacterName { get; set; } = string.Empty;
@@ -24,6 +26,7 @@ namespace rp.spark.Models.Api
         {
             return new ProfileOwner
             {
+                AccountId = profile?.AccountId?.Trim() ?? string.Empty,
                 AccountName = profile?.AccountName?.Trim() ?? string.Empty,
                 OfficialCharacterName = profile?.CharacterName?.Trim() ?? string.Empty,
                 Race = profile?.Race?.Trim() ?? string.Empty,
@@ -38,6 +41,7 @@ namespace rp.spark.Models.Api
         {
             return new ProfileOwner
             {
+                AccountId = presence?.AccountId?.Trim() ?? string.Empty,
                 AccountName = presence?.AccountName?.Trim() ?? string.Empty,
                 OfficialCharacterName = presence?.OfficialCharacterName?.Trim() ?? string.Empty,
                 Race = presence?.Race?.Trim() ?? string.Empty,
@@ -89,6 +93,8 @@ namespace rp.spark.Models.Api
 
         public string Description { get; set; } = string.Empty;
 
+        public ProfileDetails Details { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -115,6 +121,7 @@ namespace rp.spark.Models.Api
                 DiscoveryTags = ProfileDiscoveryMapper.FromProfile(profile),
                 KnownFor = profile?.KnownFor?.Trim() ?? string.Empty,
                 Description = profile?.Description?.Trim() ?? string.Empty,
+                Details = profile?.Details,
                 CreatedAt = profile?.CreatedAt ?? DateTime.UtcNow,
                 UpdatedAt = profile?.UpdatedAt ?? DateTime.UtcNow
             };
@@ -127,6 +134,7 @@ namespace rp.spark.Models.Api
                 ProfileId = ProfileId,
                 IsMature = IsMature,
                 ProfileName = ProfileName,
+                AccountId = TextUtil.FirstNonEmpty(identity?.AccountId, presence?.AccountId),
                 AccountName = TextUtil.FirstNonEmpty(identity?.AccountName, presence?.AccountName),
                 CharacterName = TextUtil.FirstNonEmpty(identity?.OfficialCharacterName, presence?.OfficialCharacterName),
                 DisplayName = DisplayCharacterName,
@@ -148,6 +156,7 @@ namespace rp.spark.Models.Api
                 DiscoveryTags = ProfileDiscoveryMapper.Normalize(DiscoveryTags),
                 KnownFor = KnownFor,
                 Description = Description,
+                Details = Details,
                 CreatedAt = CreatedAt,
                 UpdatedAt = UpdatedAt
             };

@@ -27,9 +27,12 @@ namespace rp.spark.Services
         private readonly object _lastStateLock = new object();
         private readonly object _accountCacheLock = new object();
         private PlayerState _lastState = new PlayerState();
+        private string _cachedAccountId = string.Empty;
         private string _cachedAccountName = string.Empty;
         private DateTime _accountFetchedAt = DateTime.MinValue;
         private DateTime _nextAccountLookup = DateTime.MinValue;
+        private int _accountCacheVersion;
+        public event Action<PlayerState> StateUpdated;
 
         public PlayerStateService(Gw2ApiManager gw2ApiManager, SparkSettings settings)
         {
@@ -39,10 +42,11 @@ namespace rp.spark.Services
 
         public async Task<PlayerState> GetCurrentAsync(CancellationToken cancellationToken = default)
         {
+            var cacheVersion = GetAccountCacheVersion();
             var state = ReadMumble();
 
-            state.AccountName = await GetAccountNameAsync(cancellationToken);
-            await TryVerifyCharacterAsync(state, cancellationToken);
+            await LoadAccountAsync(state, cacheVersion, cancellationToken);
+            await TryVerifyCharacterAsync(state, cacheVersion, cancellationToken);
 
             if (IsLocationHidden())
             {
@@ -57,8 +61,10 @@ namespace rp.spark.Services
                 state.IsLocationResolved = location.IsResolved;
             }
 
-            SetLastState(state);
+            if (!SetLastState(state, cacheVersion))
+                return GetCached();
 
+            StateUpdated?.Invoke(CloneState(state));
             return state;
         }
 
@@ -76,6 +82,7 @@ namespace rp.spark.Services
 
             if (lastState != null)
             {
+                state.AccountId = lastState.AccountId;
                 state.AccountName = lastState.AccountName;
                 state.HasCharactersPermission = lastState.HasCharactersPermission;
                 state.IsCharacterApiVerified = sameCharacter && lastState.IsCharacterApiVerified;
@@ -124,45 +131,93 @@ namespace rp.spark.Services
             }
         }
 
-        private void SetLastState(PlayerState state)
+        private bool SetLastState(PlayerState state, int cacheVersion)
         {
-            lock (_lastStateLock)
+            lock (_accountCacheLock)
             {
-                _lastState = CloneState(state) ?? new PlayerState();
+                if (cacheVersion != _accountCacheVersion)
+                    return false;
+
+                lock (_lastStateLock)
+                {
+                    _lastState = CloneState(state) ?? new PlayerState();
+                }
+
+                return true;
             }
         }
 
-        private bool TryGetCachedAccountName(out string accountName)
+        private int GetAccountCacheVersion()
+        {
+            lock (_accountCacheLock)
+            {
+                return _accountCacheVersion;
+            }
+        }
+
+        public void ClearAccountCache()
+        {
+            lock (_accountCacheLock)
+            {
+                _accountCacheVersion++;
+                _cachedAccountId = string.Empty;
+                _cachedAccountName = string.Empty;
+                _accountFetchedAt = DateTime.MinValue;
+                _nextAccountLookup = DateTime.MinValue;
+
+                lock (_characterCache)
+                    _characterCache.Clear();
+                lock (_characterRetryAfter)
+                    _characterRetryAfter.Clear();
+                lock (_lastStateLock)
+                {
+                    _lastState.AccountId = string.Empty;
+                    _lastState.AccountName = string.Empty;
+                    _lastState.IsCharacterApiVerified = false;
+                    _lastState.HasCharactersPermission = false;
+                }
+            }
+        }
+
+        private bool TryGetCachedAccount(out string accountId, out string accountName)
         {
             lock (_accountCacheLock)
             {
                 if (IsFresh(_accountFetchedAt, AccountRefreshInterval)
                     || DateTime.UtcNow < _nextAccountLookup)
                 {
+                    accountId = _cachedAccountId;
                     accountName = _cachedAccountName;
                     return true;
                 }
             }
 
+            accountId = string.Empty;
             accountName = string.Empty;
             return false;
         }
 
-        private void CacheAccountName(string accountName)
+        private bool CacheAccount(string accountId, string accountName, int cacheVersion)
         {
             lock (_accountCacheLock)
             {
-                _cachedAccountName = accountName ?? string.Empty;
+                if (cacheVersion != _accountCacheVersion)
+                    return false;
+
+                _cachedAccountId = accountId;
+                _cachedAccountName = accountName;
                 _accountFetchedAt = DateTime.UtcNow;
                 _nextAccountLookup = DateTime.MinValue;
+                return true;
             }
         }
 
-        private void SetAccountRetry()
+        private void SetAccountRetry(int cacheVersion)
         {
             lock (_accountCacheLock)
             {
-                _nextAccountLookup = DateTime.UtcNow + AccountFailureRetryInterval;
+                if (cacheVersion == _accountCacheVersion)
+                    _nextAccountLookup = DateTime.UtcNow + AccountFailureRetryInterval;
             }
         }
 
@@ -195,21 +250,31 @@ namespace rp.spark.Services
             return state;
         }
 
-        private async Task<string> GetAccountNameAsync(CancellationToken cancellationToken)
+        private async Task LoadAccountAsync(PlayerState state, int cacheVersion, CancellationToken cancellationToken)
         {
             try
             {
                 if (!HasApiPermissions(TokenPermission.Account))
-                    return string.Empty;
+                    return;
 
-                if (TryGetCachedAccountName(out var cachedAccountName))
-                    return cachedAccountName;
+                if (TryGetCachedAccount(out var cachedId, out var cachedName))
+                {
+                    state.AccountId = cachedId;
+                    state.AccountName = cachedName;
+                    return;
+                }
 
-                var account = await _gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(cancellationToken);
-                var accountName = account?.Name?.Trim() ?? string.Empty;
-                CacheAccountName(accountName);
+                var account = await _gw2ApiManager.Gw2ApiClient.V2.Account.GetAsync(cancellationToken) ?? throw new InvalidOperationException("The GW2 API returned no account information.");
+                var accountId = AccountIdentity.NormalizeId(Convert.ToString(account.Id));
+                var accountName = account.Name?.Trim() ?? string.Empty;
+                if (accountId.Length == 0 || accountName.Length == 0)
+                    throw new InvalidOperationException("The GW2 API returned incomplete account information.");
 
-                return accountName;
+                if (!CacheAccount(accountId, accountName, cacheVersion))
+                    return;
+
+                state.AccountId = accountId;
+                state.AccountName = accountName;
             }
             catch (OperationCanceledException)
             {
@@ -217,10 +282,9 @@ namespace rp.spark.Services
             }
             catch (Exception ex)
             {
-                SetAccountRetry();
-                BlishWarnings.HttpBlocked(ex, "load your GW2 account name");
-                Logger.Warn(ex, "Failed to load account name from the GW2 API.");
-                return string.Empty;
+                SetAccountRetry(cacheVersion);
+                BlishWarnings.HttpBlocked(ex, "load your GW2 account information");
+                Logger.Warn(ex, "Failed to load account information from the GW2 API.");
             }
         }
 
@@ -282,7 +346,7 @@ namespace rp.spark.Services
         }
 
         // Character MUST be owned by the account and match
-        private async Task TryVerifyCharacterAsync(PlayerState state, CancellationToken cancellationToken)
+        private async Task TryVerifyCharacterAsync(PlayerState state, int cacheVersion, CancellationToken cancellationToken)
         {
             state.HasCharactersPermission = HasApiPermissions(TokenPermission.Account, TokenPermission.Characters);
 
@@ -304,16 +368,22 @@ namespace rp.spark.Services
                 if (character == null)
                     return;
 
-                state.IsCharacterApiVerified = true;
+                lock (_accountCacheLock)
+                {
+                    if (cacheVersion != _accountCacheVersion)
+                        return;
 
-                if (!string.IsNullOrWhiteSpace(character.Race))
-                    state.Race = character.Race.Trim();
+                    state.IsCharacterApiVerified = true;
 
-                if (!string.IsNullOrWhiteSpace(character.Profession))
-                    state.Profession = character.Profession.Trim();
+                    if (!string.IsNullOrWhiteSpace(character.Race))
+                        state.Race = character.Race.Trim();
 
-                CacheCharacter(state);
-                ClearCharacterRetry(state.OfficialCharacterName);
+                    if (!string.IsNullOrWhiteSpace(character.Profession))
+                        state.Profession = character.Profession.Trim();
+
+                    CacheCharacter(state);
+                    ClearCharacterRetry(state.OfficialCharacterName);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -321,11 +391,16 @@ namespace rp.spark.Services
             }
             catch (Exception ex)
             {
-                SetCharacterRetry(state.OfficialCharacterName);
+                lock (_accountCacheLock)
+                {
+                    if (cacheVersion != _accountCacheVersion)
+                        return;
+
+                    SetCharacterRetry(state.OfficialCharacterName);
+                }
+
                 BlishWarnings.HttpBlocked(ex, "verify your GW2 character");
-                Logger.Warn(
-                    "Failed to verify the current GW2 character with the GW2 API ({errorType}).",
-                    ex.GetType().Name);
+                Logger.Warn("Failed to verify the current GW2 character with the GW2 API ({errorType}).", ex.GetType().Name);
                 state.IsCharacterApiVerified = false;
             }
         }
@@ -467,6 +542,7 @@ namespace rp.spark.Services
                 MapId = state.MapId,
                 LocationName = state.LocationName,
                 IsLocationResolved = state.IsLocationResolved,
+                AccountId = state.AccountId,
                 AccountName = state.AccountName,
                 IsCharacterApiVerified = state.IsCharacterApiVerified,
                 HasCharactersPermission = state.HasCharactersPermission

@@ -19,6 +19,8 @@ namespace rp.spark.Services
         public string LocationName { get; set; } = string.Empty;
 
         public bool IsLocationResolved { get; set; } = true;
+        
+        public string AccountId { get; set; } = string.Empty;
 
         public string AccountName { get; set; } = string.Empty;
 

@@ -214,8 +214,9 @@ namespace rp.spark.Services
                 return presence.ActiveProfileId.Trim();
 
             var accountName = presence?.AccountName ?? profile?.AccountName ?? string.Empty;
+            var accountId = TextUtil.FirstNonEmpty(presence?.AccountId, profile?.AccountId);
             var characterName = presence?.OfficialCharacterName ?? profile?.CharacterName ?? string.Empty;
-            var fallbackKey = $"{accountName.Trim()}|{characterName.Trim()}";
+            var fallbackKey = $"{AccountIdentity.GetKey(accountId, accountName)}|{characterName.Trim()}";
 
             return string.IsNullOrWhiteSpace(fallbackKey.Trim('|'))
                 ? string.Empty

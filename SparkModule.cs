@@ -90,6 +90,7 @@ namespace rp.spark
             _profileCache = new ProfileCache(this.DirectoriesManager, _profileValidator);
             _notes = new ProfileNotes(this.DirectoriesManager);
             _playerState = new PlayerStateService(this.Gw2ApiManager, _sparkSettings);
+            _playerState.StateUpdated += HandlePlayerStateUpdated;
             _presenceService = new PresenceService(
                 _profileRepository,
                 _playerState,
@@ -114,7 +115,8 @@ namespace rp.spark
                 _sparkSettings,
                 _presenceLoop,
                 _profileRepository,
-                _tokens);
+                _tokens,
+                _globalOocInfo);
 
             _profileActions = new ProfileActions(
                 _profileCache,
@@ -132,7 +134,8 @@ namespace rp.spark
                 _presenceLoop,
                 _sync,
                 _sparkSettings,
-                _profileActions);
+                _profileActions,
+                _globalOocInfo);
 
             _serviceHost = new ServiceHost();
             _serviceHost.Add(_presenceLoop, service => service.Start());
@@ -236,7 +239,13 @@ namespace rp.spark
         public override IView GetSettingsView()
         {
             EnsurePlayerStateLoad();
-            return new SparkSettingsView(_cornerIcon.ShowMenu);
+            return new SparkSettingsView(_cornerIcon.ShowMenu, _windows.OpenRpResources);
+        }
+
+        private void HandlePlayerStateUpdated(PlayerState state)
+        {
+            _profileRepository?.MigrateAccount(state);
+            _globalOocInfo?.MigrateAccount(state);
         }
 
         private void GlobalOocInfoChanged(string accountName)
@@ -254,11 +263,9 @@ namespace rp.spark
                         accountName?.Trim(),
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    var activeProfile = _profileRepository?.LoadActiveForCharacter(
-                        state.AccountName,
-                        state.OfficialCharacterName);
+                    var activeProfile = _profileRepository?.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
-                    if (activeProfile?.UseGlobalOutOfCharacterInfo == true)
+                    if (activeProfile != null && (activeProfile.UseGlobalOutOfCharacterInfo || activeProfile.UseGlobalPlayerInformation))
                     {
                         _profileRepository.Save(activeProfile);
                         return;
@@ -431,6 +438,7 @@ namespace rp.spark
             try
             {
                 _tokens?.Clear();
+                _playerState?.ClearAccountCache();
                 _profileActions?.SyncBlocks();
                 ReloadPlayerState();
                 var stateTask = _initialStateTask;
@@ -553,9 +561,7 @@ namespace rp.spark
             if (state == null || !state.CanEditProfile)
                 return null;
 
-            var profiles = _profileRepository.ListForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var profiles = _profileRepository.ListForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             if (profiles.Count == 0)
             {
@@ -564,9 +570,7 @@ namespace rp.spark
                     "Click 'Open Profile Editor' and make your first profile to begin!");
             }
 
-            var activeProfile = _profileRepository.LoadActiveForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName);
+            var activeProfile = _profileRepository.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId);
 
             if (activeProfile == null)
             {
@@ -721,6 +725,9 @@ namespace rp.spark
 
         protected override void Unload()
         {
+            if (_playerState != null)
+                _playerState.StateUpdated -= HandlePlayerStateUpdated;
+
             this.Gw2ApiManager.SubtokenUpdated -= HandleSubtokenUpdated;
             GameService.Gw2Mumble.IsAvailableChanged -= HandleMumbleAvailableChanged;
             GameService.GameIntegration.Gw2Instance.IsInGameChanged -= HandleIsInGameChanged;

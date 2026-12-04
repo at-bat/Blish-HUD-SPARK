@@ -48,6 +48,7 @@ namespace rp.spark.UI.Views
         private Dropdown _sortDropdown;
         private ProfileFilterMenu _discoveryFilters;
         private ProfileScrollList _profileList;
+        private Label _heading;
         private Label _status;
 
         public OnlineProfilesView(
@@ -77,7 +78,11 @@ namespace rp.spark.UI.Views
             _isUnloaded = false;
             WatchTooltipSettings();
 
-            ProfileListViewUI.AddTitle(buildPanel, "Online Profiles", 300);
+            _heading = ProfileListViewUI.AddTitle(buildPanel, "Online", ProfileListViewUI.BodyWidth - 260);
+            UpdateHeading();
+            if (_settings != null)
+                _settings.RegionFilter.SettingChanged += OnRegionFilterChanged;
+
             var refreshButton = ProfileListViewUI.AddRefreshButton(buildPanel);
             SparkUiActions.BindClick(
                 refreshButton,
@@ -98,7 +103,7 @@ namespace rp.spark.UI.Views
             {
                 Text = "Auto-refresh",
                 Checked = IsAutoRefreshEnabled(),
-                Location = new Point(510, 1),
+                Location = new Point(ProfileListViewUI.BodyWidth - 250, 1),
                 Size = new Point(130, 28),
                 Parent = buildPanel
             };
@@ -125,13 +130,38 @@ namespace rp.spark.UI.Views
             _ = RefreshAsync(true);
         }
 
+        private void UpdateHeading()
+        {
+            var heading = "Online";
+            switch (_settings?.RegionFilter.Value)
+            {
+                case ProfileRegion.NA:
+                    heading += " (North America)";
+                    break;
+                case ProfileRegion.EU:
+                    heading += " (Europe)";
+                    break;
+            }
+
+            _heading.Text = heading;
+        }
+
+        private void OnRegionFilterChanged(object sender, ValueChangedEventArgs<ProfileRegion> e)
+        {
+            SparkUiThread.Queue(() =>
+            {
+                if (!_isUnloaded)
+                    UpdateHeading();
+            });
+        }
+
         private static void BuildHeader(Container parent)
         {
-            ProfileListViewUI.AddHeader(parent, "Character", 28, 165);
-            ProfileListViewUI.AddHeader(parent, "Race", 200, 95);
-            ProfileListViewUI.AddHeader(parent, "Account", 305, 140);
-            ProfileListViewUI.AddHeader(parent, "Status", 455, 105);
-            ProfileListViewUI.AddHeader(parent, "Location", 570, 180);
+            ProfileListViewUI.AddHeader(parent, "Character", 28, ProfileListViewUI.BodyWidth - 595);
+            ProfileListViewUI.AddHeader(parent, "Race", ProfileListViewUI.BodyWidth - 560, 95);
+            ProfileListViewUI.AddHeader(parent, "Account", ProfileListViewUI.BodyWidth - 455, 140);
+            ProfileListViewUI.AddHeader(parent, "Status", ProfileListViewUI.BodyWidth - 305, 105);
+            ProfileListViewUI.AddHeader(parent, "Location", ProfileListViewUI.BodyWidth - 190, 180);
         }
 
         private void BuildSearchControls(Container parent)
@@ -450,11 +480,11 @@ namespace rp.spark.UI.Views
 
             AddBookmarkMarker(row, presence);
 
-            _profileList.AddCell(row, presence.VisibleName(), 30, 7, 163, Color.White);
-            _profileList.AddCell(row, ProfileText.PresenceRace(presence), 200, 7, 90, secondary);
-            _profileList.AddCell(row, presence.AccountName, 305, 7, 95, secondary);
-            _profileList.AddCell(row, ProfileLabels.StatusLabel(presence.Status), 455, 7, 105, ProfileStatusColors.Get(presence.Status));
-            _profileList.AddCell(row, ProfileText.PresenceLocation(presence), 570, 7, 180, secondary);
+            _profileList.AddCell(row, presence.VisibleName(), 30, 7, ProfileListViewUI.BodyWidth - 597, Color.White);
+            _profileList.AddCell(row, ProfileText.PresenceRace(presence), ProfileListViewUI.BodyWidth - 560, 7, 90, secondary);
+            _profileList.AddCell(row, presence.AccountName, ProfileListViewUI.BodyWidth - 455, 7, 140, secondary);
+            _profileList.AddCell(row, ProfileLabels.StatusLabel(presence.Status), ProfileListViewUI.BodyWidth - 305, 7, 105, ProfileStatusColors.Get(presence.Status));
+            _profileList.AddCell(row, ProfileText.PresenceLocation(presence), ProfileListViewUI.BodyWidth - 190, 7, 180, secondary);
 
             ProfileScrollList.AddInteractionLayer(
                 row,
@@ -649,6 +679,9 @@ namespace rp.spark.UI.Views
         protected override void Unload()
         {
             _isUnloaded = true;
+            if (_settings != null)
+                _settings.RegionFilter.SettingChanged -= OnRegionFilterChanged;
+
             UnwatchTooltipSettings();
             _unwatchBookmarks?.Invoke(HandleBookmarksChanged);
             StopRefresh();

@@ -50,6 +50,43 @@ namespace rp.spark.Models
 
     public static class ProfileLabels
     {
+        public static readonly KeyValuePair<string, string>[] PersonalityOptions =
+        {
+            new KeyValuePair<string, string>("Hidden", "Don't show"),
+            new KeyValuePair<string, string>("Barbaric", "Barbaric"),
+            new KeyValuePair<string, string>("Brute", "Brute"),
+            new KeyValuePair<string, string>("Captivating", "Captivating"),
+            new KeyValuePair<string, string>("Charming", "Charming"),
+            new KeyValuePair<string, string>("Diplomatic", "Diplomatic"),
+            new KeyValuePair<string, string>("Honorable", "Honorable"),
+            new KeyValuePair<string, string>("Militant", "Militant"),
+            new KeyValuePair<string, string>("Noble", "Noble"),
+            new KeyValuePair<string, string>("Scoundrel", "Scoundrel"),
+            new KeyValuePair<string, string>("Unpredictable", "Unpredictable")
+        };
+
+        public static string GetPersonalityLabel(string personality)
+        {
+            foreach (var option in PersonalityOptions)
+            {
+                if (string.Equals(option.Key, personality?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return option.Value;
+            }
+
+            return "Don't show";
+        }
+
+        public static string ParsePersonality(string label)
+        {
+            foreach (var option in PersonalityOptions)
+            {
+                if (string.Equals(option.Value, label?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return option.Key;
+            }
+
+            return "Hidden";
+        }
+
         public static readonly string[] RpStatusOptions =
         {
             "Online",
@@ -178,6 +215,8 @@ namespace rp.spark.Models
 
         public bool IsMature { get; set; }
 
+        public string AccountId { get; set; } = string.Empty;
+
         public string AccountName { get; set; } = string.Empty;
 
         public string CharacterName { get; set; } = string.Empty;
@@ -221,6 +260,10 @@ namespace rp.spark.Models
         public string KnownFor { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
+
+        public ProfileDetails Details { get; set; }
+
+        public bool UseGlobalPlayerInformation { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

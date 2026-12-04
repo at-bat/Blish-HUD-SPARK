@@ -14,6 +14,7 @@ namespace rp.spark.Services
         private List<CharacterProfile> _availableProfiles = new List<CharacterProfile>();
         private List<ProfileImportGroup> _importGroups = new List<ProfileImportGroup>();
         private string _globalOocInfoDraft = string.Empty;
+        private ProfilePlayerInformation _globalPlayerInformationDraft = new ProfilePlayerInformation();
 
         public CharacterProfile Profile { get; private set; }
         public PlayerState State { get; private set; }
@@ -24,7 +25,7 @@ namespace rp.spark.Services
         public AtAGlanceEntry[] Glance { get; }
         public IReadOnlyList<CharacterProfile> Profiles => _availableProfiles;
         public IReadOnlyList<ProfileImportGroup> ImportGroups => _importGroups;
-        public string ActiveProfileId => _profiles.GetActiveProfileId(State.AccountName, State.OfficialCharacterName);
+        public string ActiveProfileId => _profiles.GetActiveProfileId(State.AccountName, State.OfficialCharacterName, State.AccountId);
 
         public bool IsSelectedProfileActive =>
             Profile != null
@@ -37,6 +38,40 @@ namespace rp.spark.Services
             Profile?.UseGlobalOutOfCharacterInfo == true
                 ? _globalOocInfoDraft
                 : Profile?.OutOfCharacterInfo ?? string.Empty;
+
+        public ProfileDetails Details
+        {
+            get
+            {
+                if (Profile.Details == null)
+                    Profile.Details = new ProfileDetails();
+
+                return Profile.Details;
+            }
+        }
+
+        public ProfilePlayerInformation PlayerInformation
+        {
+            get
+            {
+                if (Profile.UseGlobalPlayerInformation)
+                    return _globalPlayerInformationDraft;
+
+                if (Details.PlayerInformation == null)
+                    Details.PlayerInformation = new ProfilePlayerInformation();
+
+                return Details.PlayerInformation;
+            }
+        }
+
+        public void SetUseGlobalPlayerInformation(bool useGlobal)
+        {
+            if (Profile == null || Profile.UseGlobalPlayerInformation == useGlobal)
+                return;
+
+            Profile.UseGlobalPlayerInformation = useGlobal;
+            ProfileChanged?.Invoke();
+        }
 
         public event Action<string> StatusChanged;
         public event Action ProfileChanged;
@@ -175,7 +210,7 @@ namespace rp.spark.Services
         {
             if (await SaveAsync(false))
             {
-                _profiles.SetActiveProfile(Profile.AccountName, Profile.CharacterName, Profile.ProfileId);
+                _profiles.SetActiveProfile(Profile.AccountName, Profile.CharacterName, Profile.ProfileId, Profile.AccountId);
                 RefreshProfiles(Profile.ProfileId);
                 SetStatus($"{GetProfileName(Profile)} is now active.");
             }
@@ -205,13 +240,25 @@ namespace rp.spark.Services
                 return false;
             }
 
+            if ((!string.IsNullOrWhiteSpace(state.AccountId) || !string.IsNullOrWhiteSpace(state.AccountName))
+                && (!string.IsNullOrWhiteSpace(Profile.AccountId) || !string.IsNullOrWhiteSpace(Profile.AccountName))
+                && !AccountIdentity.Matches(Profile.AccountId, Profile.AccountName, state.AccountId, state.AccountName))
+            {
+                SetStatus("Account changed. Reopen the editor before saving.");
+                return false;
+            }
+
+            State = state;
             ApplyStateToProfile(state);
             ApplyGlance();
 
             try
             {
                 if (Profile.UseGlobalOutOfCharacterInfo)
-                    _globalOocInfo.Save(Profile.AccountName, _globalOocInfoDraft);
+                    _globalOocInfo.Save(Profile.AccountName, _globalOocInfoDraft, Profile.AccountId);
+
+                if (Profile.UseGlobalPlayerInformation)
+                    _globalOocInfo.SavePlayerInformation(Profile.AccountName, _globalPlayerInformationDraft, Profile.AccountId);
 
                 _profiles.Save(Profile);
                 RefreshProfiles(Profile.ProfileId);
@@ -264,7 +311,7 @@ namespace rp.spark.Services
         private void RefreshProfiles(string selectedProfileId = null, bool preferActive = false)
         {
             _availableProfiles = State.CanEditProfile
-                ? _profiles.ListForCharacter(State.AccountName, State.OfficialCharacterName).ToList()
+                ? _profiles.ListForCharacter(State.AccountName, State.OfficialCharacterName, State.AccountId).ToList()
                 : new List<CharacterProfile>();
 
             RefreshImportGroups();
@@ -300,7 +347,7 @@ namespace rp.spark.Services
         private void RefreshImportGroups()
         {
             _importGroups = State.CanEditProfile
-                ? _profiles.ListImports(State.AccountName, State.OfficialCharacterName).ToList()
+                ? _profiles.ListImports(State.AccountName, State.OfficialCharacterName, State.AccountId).ToList()
                 : new List<ProfileImportGroup>();
         }
 
@@ -343,6 +390,10 @@ namespace rp.spark.Services
 
             profile.CharacterName = state.OfficialCharacterName.Trim();
 
+            var accountId = AccountIdentity.NormalizeId(state.AccountId);
+            if (state.IsCharacterApiVerified && accountId.Length > 0)
+                profile.AccountId = accountId;
+
             if (!string.IsNullOrWhiteSpace(state.AccountName))
                 profile.AccountName = state.AccountName.Trim();
 
@@ -358,7 +409,9 @@ namespace rp.spark.Services
                 Profile?.AccountName,
                 State?.AccountName);
 
-            _globalOocInfoDraft = _globalOocInfo.Get(accountName);
+            var accountId = TextUtil.FirstNonEmpty(Profile?.AccountId, State?.AccountId);
+            _globalOocInfoDraft = _globalOocInfo.Get(accountName, accountId);
+            _globalPlayerInformationDraft = _globalOocInfo.GetPlayerInformation(accountName, accountId);
         }
 
         private void LoadGlanceDraft()

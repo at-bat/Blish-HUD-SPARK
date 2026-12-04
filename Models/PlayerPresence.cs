@@ -6,6 +6,8 @@ namespace rp.spark.Models
     {
         public int SchemaVersion { get; set; } = 1;
 
+        public string AccountId { get; set; } = string.Empty;
+
         public string AccountName { get; set; } = string.Empty;
 
         public string OfficialCharacterName { get; set; } = string.Empty;
@@ -86,7 +88,7 @@ namespace rp.spark.Models
 
         public string Key()
         {
-            return $"{AccountName?.Trim() ?? string.Empty}|{OfficialCharacterName?.Trim() ?? string.Empty}";
+            return $"{Services.AccountIdentity.GetKey(AccountId, AccountName)}|{OfficialCharacterName?.Trim() ?? string.Empty}";
         }
     }
 }

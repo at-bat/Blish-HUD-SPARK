@@ -481,7 +481,7 @@ namespace rp.spark.Services
 
             var account = state.AccountName.Trim();
             var official = state.OfficialCharacterName.Trim();
-            var profile = _profiles.LoadActiveForCharacter(account, official);
+            var profile = _profiles.LoadActiveForCharacter(account, official, state.AccountId);
 
             var session = new Session
             {

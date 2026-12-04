@@ -18,7 +18,7 @@ namespace rp.spark.UI.Views
             int statusY = StatusY,
             int headerY = HeaderY,
             int statusX = 170,
-            int statusWidth = 560)
+            int statusWidth = WindowBuilder.FormContentWidth - 170)
         {
             var saveButton = new StandardButton
             {
@@ -96,7 +96,7 @@ namespace rp.spark.UI.Views
                 Font = GameService.Content.DefaultFont12,
                 TextColor = new Color(220, 220, 220),
                 Location = new Point(0, y),
-                Size = new Point(760, 25),
+                Size = new Point(WindowBuilder.FormContentWidth, 25),
                 Parent = parent
             };
         }
@@ -110,7 +110,7 @@ namespace rp.spark.UI.Views
                 TextColor = new Color(255, 233, 180),
                 StrokeText = true,
                 Location = new Point(0, 0),
-                Size = new Point(760, 30),
+                Size = new Point(WindowBuilder.FormContentWidth, 30),
                 Parent = parent
             };
 
@@ -121,7 +121,7 @@ namespace rp.spark.UI.Views
                 TextColor = Color.White,
                 WrapText = true,
                 Location = new Point(0, 40),
-                Size = new Point(760, 80),
+                Size = new Point(WindowBuilder.FormContentWidth, 80),
                 Parent = parent
             };
         }

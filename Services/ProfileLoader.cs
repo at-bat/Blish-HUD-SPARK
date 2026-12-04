@@ -1,4 +1,5 @@
 using Blish_HUD;
+using Newtonsoft.Json;
 using rp.spark.Models;
 using rp.spark.Models.Api;
 using System;
@@ -20,6 +21,7 @@ namespace rp.spark.Services
         private readonly ServerSync _serverSync;
         private readonly SparkSettings _settings;
         private readonly ProfileActions _profileActions;
+        private readonly GlobalOocInfoStore _globalOocInfo;
 
         public ProfileLoader(
             ProfileRepository profileRepository,
@@ -28,7 +30,8 @@ namespace rp.spark.Services
             PresenceLoop presenceLoop,
             ServerSync serverSync,
             SparkSettings settings,
-            ProfileActions profileActions)
+            ProfileActions profileActions,
+            GlobalOocInfoStore globalOocInfo)
         {
             _profileRepository = profileRepository;
             _playerState = playerState;
@@ -37,15 +40,13 @@ namespace rp.spark.Services
             _serverSync = serverSync;
             _settings = settings;
             _profileActions = profileActions;
+            _globalOocInfo = globalOocInfo;
         }
 
         public ProfileViewData LoadMyProfile()
         {
             var state = _playerState.GetCached();
-
-            var profile = _profileRepository.LoadActiveForCharacter(
-                state.AccountName,
-                state.OfficialCharacterName) ?? CreateEmptyProfile(state);
+            var profile = _profileRepository.LoadActiveForCharacter(state.AccountName, state.OfficialCharacterName, state.AccountId) ?? CreateEmptyProfile(state);
 
             return BuildLocal(profile, state);
         }
@@ -72,6 +73,10 @@ namespace rp.spark.Services
 
             profile.IsCharacterVerified = state.IsCharacterApiVerified;
 
+            if (profile.UseGlobalPlayerInformation)
+                profile = JsonConvert.DeserializeObject<CharacterProfile>(JsonConvert.SerializeObject(profile));
+
+            profile.Details = _globalOocInfo.GetEffectiveDetails(profile);
             var presence = _presenceService.BuildPresence(state, profile);
             return new ProfileViewData(profile, presence);
         }
@@ -274,16 +279,9 @@ namespace rp.spark.Services
                 return false;
 
             var accountName = TextUtil.FirstNonEmpty(presence?.AccountName, profile?.AccountName);
-
-            var ownAccountName = _playerState?.GetCached()?.AccountName ?? string.Empty;
-
-            var isOwnAccount =
-                !string.IsNullOrWhiteSpace(accountName)
-                && !string.IsNullOrWhiteSpace(ownAccountName)
-                && string.Equals(
-                    accountName.Trim(),
-                    ownAccountName.Trim(),
-                    StringComparison.OrdinalIgnoreCase);
+            var accountId = TextUtil.FirstNonEmpty(presence?.AccountId, profile?.AccountId);
+            var state = _playerState?.GetCached();
+            var isOwnAccount = AccountIdentity.Matches(accountId, accountName, state?.AccountId, state?.AccountName);
 
             if (isOwnAccount)
                 return false;
@@ -300,6 +298,7 @@ namespace rp.spark.Services
                 return null;
 
             var accountName = TextUtil.FirstNonEmpty(record.Presence?.AccountName, record.Profile?.AccountName);
+            var accountId = TextUtil.FirstNonEmpty(record.Presence?.AccountId, record.Profile?.AccountId);
             var characterName = TextUtil.FirstNonEmpty(record.Presence?.OfficialCharacterName, record.Profile?.CharacterName);
             var profileId = TextUtil.FirstNonEmpty(record.Presence?.ActiveProfileId, record.Profile?.ProfileId);
 
@@ -310,19 +309,20 @@ namespace rp.spark.Services
             var onlineProfiles = await _serverSync.GetOnlinePresenceAsync(region, cancellationToken);
 
             return onlineProfiles.FirstOrDefault(presence =>
-                IsSameProfilePresence(presence, accountName, characterName, profileId));
+                IsSameProfilePresence(presence, accountName, characterName, profileId, accountId));
         }
 
         private static bool IsSameProfilePresence(
             PlayerPresence presence,
             string accountName,
             string characterName,
-            string profileId)
+            string profileId,
+            string accountId)
         {
             if (presence == null)
                 return false;
 
-            if (!string.Equals(presence.AccountName?.Trim(), accountName?.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (!AccountIdentity.Matches(presence.AccountId, presence.AccountName, accountId, accountName))
                 return false;
 
             if (!string.Equals(presence.OfficialCharacterName?.Trim(), characterName?.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -351,16 +351,11 @@ namespace rp.spark.Services
             if (rows == null)
                 return;
 
-            var accountName = _playerState?.GetCached()?.AccountName?.Trim() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(accountName))
+            var state = _playerState?.GetCached();
+            if (state == null)
                 return;
 
-            rows.RemoveAll(row =>
-                string.Equals(
-                    row?.AccountName?.Trim() ?? string.Empty,
-                    accountName,
-                    StringComparison.OrdinalIgnoreCase));
+            rows.RemoveAll(row => AccountIdentity.Matches(row?.AccountId, row?.AccountName, state.AccountId, state.AccountName));
         }
 
         private static PlayerPresence PreferLivePresence(
@@ -381,6 +376,7 @@ namespace rp.spark.Services
             return new CharacterProfile
             {
                 ProfileName = "No Active Profile",
+                AccountId = state?.AccountId?.Trim() ?? string.Empty,
                 AccountName = state?.AccountName?.Trim() ?? string.Empty,
                 CharacterName = state?.OfficialCharacterName?.Trim() ?? string.Empty,
                 Race = state?.Race?.Trim() ?? string.Empty,

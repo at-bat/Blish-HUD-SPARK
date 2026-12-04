@@ -119,6 +119,7 @@ namespace rp.spark.Services
         }
 
         public Task<ApiResult<ProfileDownload>> DownloadProfileResultAsync(
+            string accountId,
             string accountName,
             string officialCharacterName,
             string profileId,
@@ -131,6 +132,9 @@ namespace rp.spark.Services
                      + $"&character={Uri.EscapeDataString(officialCharacterName ?? string.Empty)}"
                      + $"&profileId={Uri.EscapeDataString(profileId ?? string.Empty)}"
                      + $"&includeMature={includeMature.ToString().ToLowerInvariant()}";
+
+            if (!string.IsNullOrWhiteSpace(accountId))
+                path += $"&accountId={Uri.EscapeDataString(accountId.Trim())}";
 
             return GetAsync<ProfileDownload>(path, cancellationToken, gw2Subtoken);
         }

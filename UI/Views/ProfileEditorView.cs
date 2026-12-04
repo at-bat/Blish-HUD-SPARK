@@ -20,8 +20,8 @@ namespace rp.spark.UI.Views
         private const int EmptyGlanceAssetId = 0;
         private const int GlanceEditorWidth = 500;
         private const int GlanceEditorHeight = 595;
-        private const int TextBoxWidth = 760;
-        private const int ShortTextBoxWidth = 400;
+        private const int TextBoxWidth = WindowBuilder.FormContentWidth;
+        private const int ShortTextBoxWidth = TextBoxWidth - 250;
         private const int GlanceSlotSize = 50;
         private const int GlancePadding = 8;
         private const int DescriptionHeight = 175;

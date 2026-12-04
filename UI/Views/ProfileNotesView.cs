@@ -43,7 +43,7 @@ namespace rp.spark.UI.Views
                 TextColor = Color.White,
                 StrokeText = true,
                 Location = new Point(0, 0),
-                Size = new Point(760, 30),
+                Size = new Point(WindowBuilder.FormContentWidth, 30),
                 Parent = buildPanel
             };
 
@@ -52,7 +52,7 @@ namespace rp.spark.UI.Views
                 PlaceholderText = "Private notes for this profile.",
                 MaxLength = MaxNoteLength,
                 Location = new Point(0, 40),
-                Size = new Point(760, 430),
+                Size = new Point(WindowBuilder.FormContentWidth, 430),
                 Parent = buildPanel
             };
 
@@ -97,7 +97,7 @@ namespace rp.spark.UI.Views
                 Font = GameService.Content.DefaultFont12,
                 TextColor = new Color(220, 220, 220),
                 Location = new Point(0, 535),
-                Size = new Point(760, 24),
+                Size = new Point(WindowBuilder.FormContentWidth, 24),
                 Parent = buildPanel
             };
 

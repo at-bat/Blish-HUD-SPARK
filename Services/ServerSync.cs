@@ -27,6 +27,7 @@ namespace rp.spark.Services
         private readonly PresenceLoop _presenceLoop;
         private readonly ProfileRepository _profileRepository;
         private readonly GW2TokenVerification _tokens;
+        private readonly GlobalOocInfoStore _globalOocInfo;
         private readonly SemaphoreSlim _syncGate = new SemaphoreSlim(1, 1);
         private readonly object _syncWorkerLock = new object();
         private Func<CancellationToken, Task<bool>> _privacyReadyAsync;
@@ -49,13 +50,15 @@ namespace rp.spark.Services
             SparkSettings settings,
             PresenceLoop presenceLoop,
             ProfileRepository profileRepository,
-            GW2TokenVerification tokens)
+            GW2TokenVerification tokens,
+            GlobalOocInfoStore globalOocInfo)
         {
             _apiClient = apiClient;
             _settings = settings;
             _presenceLoop = presenceLoop;
             _profileRepository = profileRepository;
             _tokens = tokens;
+            _globalOocInfo = globalOocInfo;
             CurrentStatus = ServerSyncStatus.Disconnected("Server sync is unavailable.");
         }
 
@@ -154,6 +157,7 @@ namespace rp.spark.Services
 
             var verificationToken = await GetVerificationTokenAsync(cancellationToken);
             var result = await _apiClient.DownloadProfileResultAsync(
+                presence.AccountId,
                 presence.AccountName,
                 presence.OfficialCharacterName,
                 presence.ActiveProfileId,
@@ -375,6 +379,7 @@ namespace rp.spark.Services
             if (string.IsNullOrWhiteSpace(verificationToken))
                 return false;
 
+            profile.Details = _globalOocInfo.GetEffectiveDetails(profile);
             var result = await _apiClient.UploadProfileResultAsync(profile, presence, verificationToken, cancellationToken);
 
             if (!result.Succeeded)
@@ -476,7 +481,8 @@ namespace rp.spark.Services
             if (previous == null || current == null)
                 return true;
 
-            return !SameTrimmed(previous.AccountName, current.AccountName)
+            return !SameTrimmed(previous.AccountId, current.AccountId)
+                || !SameTrimmed(previous.AccountName, current.AccountName)
                 || !SameTrimmed(previous.OfficialCharacterName, current.OfficialCharacterName)
                 || !SameTrimmed(previous.DisplayCharacterName, current.DisplayCharacterName)
                 || !SameTrimmed(previous.Race, current.Race)
